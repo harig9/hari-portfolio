@@ -1,0 +1,8 @@
+{
+  "name": "Remix Guruvu Galla Hari Portfolio",
+  "description": "Personal portfolio of Guruvu Galla Hari, a BCA Honours student, Full Stack Developer, and Aspiring Data Analyst.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
