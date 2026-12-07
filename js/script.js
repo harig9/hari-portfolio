@@ -18,6 +18,20 @@ const PORTFOLIO_CONFIG = {
   linkedinUrl: 'https://www.linkedin.com/in/guruvu-galla-hari/',
   githubUsername: 'harig9',
   githubUrl: 'https://github.com/harig9',
+  githubProfiles: [
+    {
+      username: 'harig9',
+      label: 'Primary GitHub Profile',
+      url: 'https://github.com/harig9',
+      containerId: 'github-card-harig9',
+    },
+    {
+      username: 'guruvugallahari9',
+      label: 'Additional GitHub Profile',
+      url: 'https://github.com/guruvugallahari9',
+      containerId: 'github-card-guruvugallahari9',
+    },
+  ],
   photoPath: '/assets/profile.jpg',
   // Set your public Google Drive or hosted PDF resume URL here (or via VITE_RESUME_URL / public/assets/resume.pdf)
   resumeUrl: '',
@@ -1420,10 +1434,11 @@ function wireResumeActions() {
 }
 
 /* --------------------------------------------------------------------------
-   8. Real Public GitHub API Integration
+   8. Real Public GitHub API Integration (Dual Independent Profiles)
    -------------------------------------------------------------------------- */
-const GITHUB_CACHE_KEY = 'ggh-github-cache-v1';
-const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000;
+const GITHUB_CACHE_PREFIX = 'ggh-github-cache-v2:';
+const GITHUB_INITIAL_CACHE_TTL_MS = 60 * 1000; // 1 min soft cache on quick page reloads
+const GITHUB_AUTO_REFRESH_MS = 5 * 60 * 1000; // Auto-refresh every 5 minutes
 
 function sanitizeExternalUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return '';
@@ -1444,31 +1459,23 @@ function cleanGitHubMarkdown(text) {
     .trim();
 }
 
-function rankPopularRepositories(repos) {
+function sortRepositoriesByUpdated(repos) {
   if (!Array.isArray(repos)) return [];
   return [...repos].sort((a, b) => {
+    const dateA = new Date(a.pushed_at || a.updated_at || 0).getTime();
+    const dateB = new Date(b.pushed_at || b.updated_at || 0).getTime();
+    if (dateB !== dateA) return dateB - dateA;
+
     const starsDiff = (Number(b.stargazers_count) || 0) - (Number(a.stargazers_count) || 0);
     if (starsDiff !== 0) return starsDiff;
 
-    const forksDiff = (Number(b.forks_count) || 0) - (Number(a.forks_count) || 0);
-    if (forksDiff !== 0) return forksDiff;
-
-    const watchersDiff = (Number(b.watchers_count) || 0) - (Number(a.watchers_count) || 0);
-    if (watchersDiff !== 0) return watchersDiff;
-
-    const forkBias = Number(Boolean(a.fork)) - Number(Boolean(b.fork));
-    if (forkBias !== 0) return forkBias;
-
-    const dateA = new Date(a.pushed_at || a.updated_at || 0).getTime();
-    const dateB = new Date(b.pushed_at || b.updated_at || 0).getTime();
-    return dateB - dateA;
+    return String(a.name || '').localeCompare(String(b.name || ''));
   });
 }
 
 function computeGitHubSummary(user, repos) {
   const safeRepos = Array.isArray(repos) ? repos : [];
-  const rankedRepos = rankPopularRepositories(safeRepos);
-  const mostPopularRepo = rankedRepos[0] || null;
+  const sortedRepos = sortRepositoriesByUpdated(safeRepos);
 
   const totalStars = safeRepos.reduce((sum, repo) => sum + (Number(repo.stargazers_count) || 0), 0);
   const totalForks = safeRepos.reduce((sum, repo) => sum + (Number(repo.forks_count) || 0), 0);
@@ -1485,17 +1492,16 @@ function computeGitHubSummary(user, repos) {
 
   return {
     user,
-    rankedRepos,
-    mostPopularRepo,
+    sortedRepos,
     totalStars,
     totalForks,
     topLanguages,
   };
 }
 
-function readGitHubCache() {
+function readGitHubCache(username) {
   try {
-    const raw = window.sessionStorage.getItem(GITHUB_CACHE_KEY);
+    const raw = window.localStorage.getItem(`${GITHUB_CACHE_PREFIX}${username}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.user || !Array.isArray(parsed.repos)) return null;
@@ -1505,10 +1511,10 @@ function readGitHubCache() {
   }
 }
 
-function writeGitHubCache(user, repos) {
+function writeGitHubCache(username, user, repos) {
   try {
-    window.sessionStorage.setItem(
-      GITHUB_CACHE_KEY,
+    window.localStorage.setItem(
+      `${GITHUB_CACHE_PREFIX}${username}`,
       JSON.stringify({
         fetchedAt: Date.now(),
         user,
@@ -1516,13 +1522,26 @@ function writeGitHubCache(user, repos) {
       })
     );
   } catch {
-    // sessionStorage unavailable
+    // localStorage unavailable
+  }
+}
+
+function formatGitHubResetTime(resetHeader) {
+  const epochSec = Number(resetHeader);
+  if (!Number.isFinite(epochSec) || epochSec <= 0) return '';
+  try {
+    return new Date(epochSec * 1000).toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
   }
 }
 
 async function fetchGitHubProfileAndRepos(username, forceRefresh = false) {
-  const cached = readGitHubCache();
-  if (!forceRefresh && cached && Date.now() - cached.fetchedAt < GITHUB_CACHE_TTL_MS) {
+  const cached = readGitHubCache(username);
+  if (!forceRefresh && cached && Date.now() - cached.fetchedAt < GITHUB_INITIAL_CACHE_TTL_MS) {
     return { user: cached.user, repos: cached.repos, fetchedAt: cached.fetchedAt, fromCache: true };
   }
 
@@ -1531,40 +1550,70 @@ async function fetchGitHubProfileAndRepos(username, forceRefresh = false) {
 
   try {
     const headers = { Accept: 'application/vnd.github+json' };
+    const fetchOpts = {
+      headers,
+      cache: forceRefresh ? 'no-store' : 'no-cache',
+      signal: controller.signal,
+    };
+
     const [userRes, reposRes] = await Promise.all([
-      fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, {
-        headers,
-        signal: controller.signal,
-      }),
-      fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=100`, {
-        headers,
-        signal: controller.signal,
-      }),
+      fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, fetchOpts),
+      fetch(
+        `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&direction=desc&per_page=100`,
+        fetchOpts
+      ),
     ]);
 
+    const rateLimited =
+      userRes.status === 403 ||
+      userRes.status === 429 ||
+      reposRes.status === 403 ||
+      reposRes.status === 429;
+
     if (!userRes.ok) {
+      const resetAt = formatGitHubResetTime(userRes.headers.get('x-ratelimit-reset'));
+      const rateMsg = resetAt
+        ? `GitHub public API rate limit reached (resets around ${resetAt}).`
+        : 'GitHub public API rate limit reached temporarily. Please try again in a few minutes.';
+
       if (cached) {
         return {
           user: cached.user,
           repos: cached.repos,
           fetchedAt: cached.fetchedAt,
           fromCache: true,
-          staleWarning: 'Live GitHub rate limit reached; showing recently cached stats.',
+          staleWarning: rateLimited
+            ? `${rateMsg} Showing last cached snapshot.`
+            : `Unable to refresh from GitHub (HTTP ${userRes.status}); showing last cached snapshot.`,
         };
       }
-      throw new Error(
-        userRes.status === 403 || userRes.status === 429
-          ? 'GitHub public API rate limit reached temporarily. Please try again in a few minutes.'
-          : `Unable to reach GitHub API (HTTP ${userRes.status}).`
-      );
+      throw new Error(rateLimited ? rateMsg : `Unable to reach GitHub API (HTTP ${userRes.status}).`);
     }
 
     const user = await userRes.json();
-    const repos = reposRes.ok ? await reposRes.json() : [];
-    const fetchedAt = Date.now();
-    writeGitHubCache(user, repos);
+    let repos = [];
+    let staleWarning = '';
 
-    return { user, repos, fetchedAt, fromCache: false };
+    if (reposRes.ok) {
+      const parsedRepos = await reposRes.json();
+      repos = Array.isArray(parsedRepos) ? parsedRepos : [];
+    } else if (cached && Array.isArray(cached.repos)) {
+      repos = cached.repos;
+      staleWarning = rateLimited
+        ? 'GitHub repository list hit API rate limit; showing last cached repositories.'
+        : `Could not refresh repository list (HTTP ${reposRes.status}); showing cached repositories.`;
+    }
+
+    const fetchedAt = Date.now();
+    writeGitHubCache(username, user, repos);
+
+    return {
+      user,
+      repos,
+      fetchedAt,
+      fromCache: false,
+      ...(staleWarning ? { staleWarning } : {}),
+    };
   } catch (err) {
     if (cached) {
       return {
@@ -1572,7 +1621,7 @@ async function fetchGitHubProfileAndRepos(username, forceRefresh = false) {
         repos: cached.repos,
         fetchedAt: cached.fetchedAt,
         fromCache: true,
-        staleWarning: 'Network issue reaching GitHub; showing recently cached stats.',
+        staleWarning: 'Network issue reaching GitHub; showing last cached profile data.',
       };
     }
     if (err && typeof err === 'object' && 'name' in err && err.name === 'AbortError') {
@@ -1585,14 +1634,13 @@ async function fetchGitHubProfileAndRepos(username, forceRefresh = false) {
 }
 
 async function initGitHub() {
-  const container = document.getElementById('github-content');
-  if (!container) return;
-
-  const refreshBtn = document.getElementById('github-refresh-btn');
-  const defaultRefreshLabel = refreshBtn?.textContent?.trim() || 'Refresh Stats';
+  const profiles = Array.isArray(PORTFOLIO_CONFIG.githubProfiles)
+    ? PORTFOLIO_CONFIG.githubProfiles
+    : [];
+  if (profiles.length === 0) return;
 
   const esc = (str) =>
-    String(str)
+    String(str ?? '')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
@@ -1613,9 +1661,9 @@ async function initGitHub() {
     return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   };
 
-  const renderSkeleton = () => {
+  const renderSkeleton = (container, username) => {
     container.innerHTML = `
-      <div class="github-skeleton" aria-label="Loading public GitHub profile and repository stats">
+      <div class="github-skeleton" aria-label="Loading public GitHub profile and repositories for ${esc(username)}">
         <div class="github-skeleton-row">
           <div class="skeleton-box skeleton-avatar"></div>
           <div style="flex: 1; display: grid; gap: 0.5rem;">
@@ -1629,241 +1677,281 @@ async function initGitHub() {
           <div class="skeleton-box" style="height: 4.5rem;"></div>
           <div class="skeleton-box" style="height: 4.5rem;"></div>
         </div>
-        <div class="skeleton-box" style="height: 7.5rem;"></div>
+        <div class="skeleton-box" style="height: 6.5rem;"></div>
       </div>
     `;
   };
 
-  const renderGitHubDashboard = (payload) => {
-    const { user, repos, fetchedAt, staleWarning } = payload;
-    const summary = computeGitHubSummary(user, repos);
-    const cleanBio = cleanGitHubMarkdown(user.bio);
-    const memberSince = formatMonthYear(user.created_at);
-    const avatarUrl = sanitizeExternalUrl(user.avatar_url);
-    const profileUrl = sanitizeExternalUrl(user.html_url) || `https://github.com/${PORTFOLIO_CONFIG.githubUsername}`;
+  const controllers = profiles
+    .map((profile) => {
+      const container = document.getElementById(profile.containerId);
+      if (!container) return null;
 
-    const popular = summary.mostPopularRepo;
-    const popularUrl = popular ? sanitizeExternalUrl(popular.html_url) : '';
-    const popularHomepage = popular ? sanitizeExternalUrl(popular.homepage) : '';
-    const popularHasStars = popular && (Number(popular.stargazers_count) || 0) > 0;
-    const popularBadgeLabel = popularHasStars ? 'Most Starred Project' : 'Most Popular Project';
+      let isLoading = false;
+      let expandedRepos = false;
+      let lastPayload = null;
 
-    const popularHtml = popular
-      ? `
-        <div class="github-popular-card">
-          <div class="github-popular-top">
-            <div>
-              <span class="github-popular-badge">${esc(popularBadgeLabel)}</span>
-              <h3 style="font-size: 1.25rem; margin-top: 0.6rem;">
-                <a href="${esc(popularUrl || profileUrl)}" target="_blank" rel="noopener noreferrer">
-                  ${esc(popular.name)}
-                </a>
-              </h3>
-              <p style="margin-top: 0.35rem; font-size: 0.875rem; color: var(--text-secondary);">
-                ${esc(popular.description || `Public ${popular.language || 'GitHub'} repository maintained by @${user.login}.`)}
-              </p>
-            </div>
-            <div class="github-popular-actions">
+      const setRefreshButtonLoading = (loading) => {
+        const btn = container.querySelector('[data-github-refresh]');
+        if (!btn) return;
+        btn.disabled = loading;
+        btn.classList.toggle('is-loading', loading);
+        btn.setAttribute('aria-busy', loading ? 'true' : 'false');
+        const label = btn.querySelector('.github-refresh-label');
+        if (label) {
+          label.textContent = loading ? 'Refreshing...' : 'Refresh';
+        }
+      };
+
+      const renderProfileCard = (payload) => {
+        lastPayload = payload;
+        const { user, repos, fetchedAt, staleWarning } = payload;
+        const summary = computeGitHubSummary(user, repos);
+        const cleanBio = cleanGitHubMarkdown(user.bio);
+        const memberSince = formatMonthYear(user.created_at);
+        const avatarUrl = sanitizeExternalUrl(user.avatar_url);
+        const profileUrl = sanitizeExternalUrl(user.html_url) || profile.url;
+        const displayName = (user.name || user.login || profile.username).trim();
+
+        const languagesHtml =
+          summary.topLanguages.length > 0
+            ? `<div class="github-languages-row">
+                ${summary.topLanguages
+                  .slice(0, 6)
+                  .map(
+                    ({ language, count }) =>
+                      `<span class="github-lang-tag mono-tabular">${esc(language)} &middot; ${count}</span>`
+                  )
+                  .join('')}
+              </div>`
+            : '';
+
+        const totalRepoCount = summary.sortedRepos.length;
+        const visibleLimit = expandedRepos ? totalRepoCount : 6;
+        const displayedRepos = summary.sortedRepos.slice(0, visibleLimit);
+        const hasMoreRepos = totalRepoCount > 6;
+
+        const reposHtml =
+          displayedRepos.length > 0
+            ? `
+              <div class="github-repos-block">
+                <div class="github-subhead-row">
+                  <h4 class="github-repos-heading">
+                    Public Repositories
+                    <span class="mono-tabular github-repos-count">(${displayedRepos.length} of ${Math.max(Number(user.public_repos) || 0, totalRepoCount)})</span>
+                  </h4>
+                  ${languagesHtml}
+                </div>
+                <div class="repos-grid">
+                  ${displayedRepos
+                    .map((repo, index) => {
+                      const repoUrl = sanitizeExternalUrl(repo.html_url) || profileUrl;
+                      const updated = formatShortDate(repo.pushed_at || repo.updated_at);
+                      const isLatest = index === 0;
+                      return `
+                        <a href="${esc(repoUrl)}" target="_blank" rel="noopener noreferrer" class="repo-card">
+                          <div>
+                            <div class="repo-title-row">
+                              <strong class="repo-name">${esc(repo.name)}</strong>
+                              ${isLatest ? '<span class="repo-badge">Latest</span>' : ''}
+                            </div>
+                            <p class="repo-desc">${esc(repo.description || `Public ${repo.language || 'GitHub'} repository.`)}</p>
+                          </div>
+                          <div class="repo-footer mono-tabular">
+                            <span>${esc(repo.language || 'No language')}${updated !== '—' ? ` &middot; Updated ${esc(updated)}` : ''}</span>
+                            <span>★ ${Number(repo.stargazers_count) || 0}</span>
+                          </div>
+                        </a>
+                      `;
+                    })
+                    .join('')}
+                </div>
+                ${
+                  hasMoreRepos
+                    ? `<div class="github-repos-toggle-row">
+                        <button type="button" class="btn btn-secondary btn-xs" data-github-toggle-repos>
+                          ${expandedRepos ? 'Show Fewer Repositories' : `Show All ${totalRepoCount} Public Repositories`}
+                        </button>
+                      </div>`
+                    : ''
+                }
+              </div>
+            `
+            : `
+              <div class="github-empty-repos">
+                <p class="github-empty-title">No public repositories published yet</p>
+                <p class="github-empty-desc">
+                  Newly created or updated public repositories on <strong>@${esc(user.login || profile.username)}</strong> will appear here automatically after refresh.
+                </p>
+              </div>
+            `;
+
+        const updatedTime = new Date(fetchedAt).toLocaleTimeString(undefined, {
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+
+        const warningBannerHtml = staleWarning
+          ? `<p class="github-rate-warning" role="status">${esc(staleWarning)}</p>`
+          : '';
+
+        container.innerHTML = `
+          <div class="github-profile-row">
+            <div class="github-user-info">
               ${
-                popularHomepage
-                  ? `<a href="${esc(popularHomepage)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Live Preview</a>`
+                avatarUrl
+                  ? `<img src="${esc(avatarUrl)}" alt="GitHub avatar for ${esc(user.login || profile.username)}" class="github-avatar" loading="lazy" referrerpolicy="no-referrer" />`
                   : ''
               }
-              <a href="${esc(popularUrl || profileUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-                View Repository
+              <div class="github-user-meta">
+                <p class="github-account-role">${esc(profile.label)}${memberSince ? ` &middot; <span class="mono-tabular">Since ${esc(memberSince)}</span>` : ''}</p>
+                <h3 class="github-user-title">
+                  <a href="${esc(profileUrl)}" target="_blank" rel="noopener noreferrer">${esc(displayName)}</a>
+                </h3>
+                <p class="mono-tabular github-handle">@${esc(user.login || profile.username)} &middot; github.com/${esc(user.login || profile.username)}</p>
+                ${cleanBio ? `<p class="github-bio">${esc(cleanBio)}</p>` : ''}
+              </div>
+            </div>
+
+            <div class="github-card-actions">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm github-refresh-btn"
+                data-github-refresh="${esc(profile.username)}"
+                aria-label="Refresh GitHub data for ${esc(profile.username)}"
+              >
+                <svg class="github-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                  <path d="M21 3v6h-6"></path>
+                </svg>
+                <span class="github-refresh-label">Refresh</span>
+              </button>
+              <a
+                href="${esc(profileUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-primary btn-sm"
+              >
+                View GitHub Profile
               </a>
             </div>
           </div>
 
-          <div class="github-popular-metrics mono-tabular">
-            <div class="github-metric-item">
-              <span class="github-metric-label">Stars</span>
-              <span class="github-metric-value">★ ${Number(popular.stargazers_count) || 0}</span>
-            </div>
-            <div class="github-metric-item">
-              <span class="github-metric-label">Forks</span>
-              <span class="github-metric-value">${Number(popular.forks_count) || 0}</span>
-            </div>
-            <div class="github-metric-item">
-              <span class="github-metric-label">Watchers</span>
-              <span class="github-metric-value">${Number(popular.watchers_count) || 0}</span>
-            </div>
-            <div class="github-metric-item">
-              <span class="github-metric-label">Language</span>
-              <span class="github-metric-value">${esc(popular.language || 'Mixed / Docs')}</span>
-            </div>
-            <div class="github-metric-item">
-              <span class="github-metric-label">Last Updated</span>
-              <span class="github-metric-value">${esc(formatShortDate(popular.pushed_at || popular.updated_at))}</span>
-            </div>
-          </div>
-        </div>
-      `
-      : '';
+          ${warningBannerHtml}
 
-    const languagesHtml =
-      summary.topLanguages.length > 0
-        ? `<div class="github-languages-row">
-            ${summary.topLanguages
-              .map(
-                ({ language, count }) =>
-                  `<span class="github-lang-tag mono-tabular">${esc(language)} · ${count}</span>`
-              )
-              .join('')}
-          </div>`
-        : '';
-
-    const displayedRepos = summary.rankedRepos.slice(0, 6);
-    const reposHtml =
-      displayedRepos.length > 0
-        ? `
-          <div style="display: grid; gap: 0.85rem;">
-            <div class="github-subhead-row">
-              <h3 style="font-size: 1rem;">Public Repositories (${displayedRepos.length} of ${Number(user.public_repos) || displayedRepos.length})</h3>
-              ${languagesHtml}
+          <div class="github-stats-grid mono-tabular">
+            <div class="github-stat-box">
+              <span class="github-stat-label">Public Repos</span>
+              <span class="github-stat-val">${Number(user.public_repos) || 0}</span>
+              <span class="github-stat-hint">Published repositories</span>
             </div>
-            <div class="repos-grid">
-              ${displayedRepos
-                .map((repo, index) => {
-                  const repoUrl = sanitizeExternalUrl(repo.html_url) || profileUrl;
-                  const updated = formatMonthYear(repo.pushed_at || repo.updated_at);
-                  const isTop = index === 0;
-                  return `
-                    <a href="${esc(repoUrl)}" target="_blank" rel="noopener noreferrer" class="repo-card">
-                      <div>
-                        <div class="repo-title-row">
-                          <strong style="font-family: var(--font-display); font-size: 0.94rem;">${esc(repo.name)}</strong>
-                          ${isTop ? '<span class="repo-badge">Top Pick</span>' : ''}
-                        </div>
-                        <p class="repo-desc">${esc(repo.description || `Public ${repo.language || 'GitHub'} repository.`)}</p>
-                      </div>
-                      <div class="repo-footer mono-tabular">
-                        <span>${esc(repo.language || 'Repository')}${updated ? ` · ${esc(updated)}` : ''}</span>
-                        <span>★ ${Number(repo.stargazers_count) || 0} · Forks ${Number(repo.forks_count) || 0}</span>
-                      </div>
-                    </a>
-                  `;
-                })
-                .join('')}
+            <div class="github-stat-box">
+              <span class="github-stat-label">Followers</span>
+              <span class="github-stat-val">${Number(user.followers) || 0}</span>
+              <span class="github-stat-hint">GitHub followers</span>
+            </div>
+            <div class="github-stat-box">
+              <span class="github-stat-label">Following</span>
+              <span class="github-stat-val">${Number(user.following) || 0}</span>
+              <span class="github-stat-hint">Accounts followed</span>
+            </div>
+            <div class="github-stat-box">
+              <span class="github-stat-label">Total Stars</span>
+              <span class="github-stat-val">★ ${summary.totalStars}</span>
+              <span class="github-stat-hint">${summary.totalForks} forks across public repos</span>
             </div>
           </div>
-        `
-        : `<p style="color: var(--text-secondary); font-size: 0.9rem;">No public repositories listed yet.</p>`;
 
-    const updatedTime = new Date(fetchedAt).toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+          ${reposHtml}
 
-    container.innerHTML = `
-      <div class="github-profile-row">
-        <div class="github-user-info">
-          ${
-            avatarUrl
-              ? `<img src="${esc(avatarUrl)}" alt="GitHub avatar for ${esc(user.login)}" class="github-avatar" loading="lazy" referrerpolicy="no-referrer" />`
-              : ''
-          }
-          <div class="github-user-meta">
-            <h3 style="font-size: 1.15rem;">
-              <a href="${esc(profileUrl)}" target="_blank" rel="noopener noreferrer">${esc((user.name || user.login).trim())}</a>
-            </h3>
-            <p class="mono-tabular" style="font-size: 0.8rem; color: var(--text-muted);">github.com/${esc(user.login)}</p>
-            ${cleanBio ? `<p class="github-bio">${esc(cleanBio)}</p>` : ''}
+          <div class="github-meta-footer mono-tabular">
+            <span>Synced from GitHub API &middot; ${esc(updatedTime)} &middot; Auto-refreshes every 5 min</span>
+            <a href="${esc(profileUrl)}" target="_blank" rel="noopener noreferrer" class="github-footer-link">
+              github.com/${esc(user.login || profile.username)} →
+            </a>
           </div>
-        </div>
-        ${memberSince ? `<span class="github-member-since mono-tabular">On GitHub since ${esc(memberSince)}</span>` : ''}
-      </div>
+        `;
 
-      <div class="github-stats-grid mono-tabular">
-        <div class="github-stat-box">
-          <span class="github-stat-label">Repositories</span>
-          <span class="github-stat-val">${Number(user.public_repos) || 0}</span>
-          <span class="github-stat-hint">Public projects</span>
-        </div>
-        <div class="github-stat-box">
-          <span class="github-stat-label">Followers</span>
-          <span class="github-stat-val">${Number(user.followers) || 0}</span>
-          <span class="github-stat-hint">GitHub followers</span>
-        </div>
-        <div class="github-stat-box">
-          <span class="github-stat-label">Following</span>
-          <span class="github-stat-val">${Number(user.following) || 0}</span>
-          <span class="github-stat-hint">Accounts followed</span>
-        </div>
-        <div class="github-stat-box">
-          <span class="github-stat-label">Stars &amp; Forks</span>
-          <span class="github-stat-val">★ ${summary.totalStars} / ${summary.totalForks}</span>
-          <span class="github-stat-hint">Across ${repos.length} public repos</span>
-        </div>
-      </div>
+        const refreshBtn = container.querySelector('[data-github-refresh]');
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', () => loadProfile(true, true));
+        }
 
-      ${popularHtml}
-      ${reposHtml}
+        const toggleBtn = container.querySelector('[data-github-toggle-repos]');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', () => {
+            expandedRepos = !expandedRepos;
+            if (lastPayload) renderProfileCard(lastPayload);
+          });
+        }
 
-      <div class="github-meta-footer mono-tabular">
-        <span>${esc(staleWarning || `Synced from GitHub REST API · ${updatedTime}`)}</span>
-        <a href="${esc(profileUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-cyan);">
-          Open Full Profile →
-        </a>
-      </div>
-    `;
+        observeRevealTargets(container);
+      };
 
-    observeRevealTargets(container);
-  };
+      const renderErrorState = (err) => {
+        container.innerHTML = `
+          <div class="github-error-state">
+            <div>
+              <p class="github-account-role">${esc(profile.label)} &middot; @${esc(profile.username)}</p>
+              <p class="github-error-title">Live GitHub API preview unavailable</p>
+              <p class="github-error-desc">${esc(err?.message || 'Unable to load GitHub data right now.')}</p>
+            </div>
+            <div class="github-card-actions">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm github-refresh-btn"
+                data-github-refresh="${esc(profile.username)}"
+              >
+                <span class="github-refresh-label">Refresh</span>
+              </button>
+              <a href="${esc(profile.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+                View GitHub Profile
+              </a>
+            </div>
+          </div>
+        `;
 
-  const renderErrorState = (err) => {
-    container.innerHTML = `
-      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">
-        <div>
-          <p style="font-weight: 600;">Live GitHub API preview unavailable</p>
-          <p style="font-size: 0.875rem; color: var(--text-secondary); margin-top: 0.25rem;">${esc(err?.message || 'Unable to load GitHub data.')}</p>
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 0.65rem;">
-          <button type="button" id="github-retry-btn" class="btn btn-primary btn-sm">Try Again</button>
-          <a href="https://github.com/${esc(PORTFOLIO_CONFIG.githubUsername)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Visit GitHub Profile</a>
-        </div>
-      </div>
-    `;
+        const retryBtn = container.querySelector('[data-github-refresh]');
+        if (retryBtn) {
+          retryBtn.addEventListener('click', () => loadProfile(true, true));
+        }
+      };
 
-    const retryBtn = document.getElementById('github-retry-btn');
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => loadGitHub(true));
+      const loadProfile = async (forceRefresh = false, showSkeletonIfEmpty = false) => {
+        if (isLoading) return;
+        isLoading = true;
+        setRefreshButtonLoading(true);
+
+        if (showSkeletonIfEmpty && !lastPayload) {
+          renderSkeleton(container, profile.username);
+        }
+
+        try {
+          const payload = await fetchGitHubProfileAndRepos(profile.username, forceRefresh);
+          renderProfileCard(payload);
+        } catch (err) {
+          renderErrorState(err);
+        } finally {
+          isLoading = false;
+          setRefreshButtonLoading(false);
+        }
+      };
+
+      return { profile, loadProfile };
+    })
+    .filter(Boolean);
+
+  // Initial load for both accounts independently in parallel
+  await Promise.all(controllers.map((ctrl) => ctrl.loadProfile(false, true)));
+
+  // Automatic 5-minute refresh while the portfolio is open and visible
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      controllers.forEach((ctrl) => {
+        void ctrl.loadProfile(true, false);
+      });
     }
-  };
-
-  let isLoadingGitHub = false;
-
-  const loadGitHub = async (forceRefresh = false) => {
-    if (isLoadingGitHub) return;
-    isLoadingGitHub = true;
-
-    if (refreshBtn) {
-      refreshBtn.disabled = true;
-      refreshBtn.textContent = 'Refreshing…';
-    }
-    if (forceRefresh) {
-      renderSkeleton();
-    }
-
-    try {
-      const payload = await fetchGitHubProfileAndRepos(PORTFOLIO_CONFIG.githubUsername, forceRefresh);
-      renderGitHubDashboard(payload);
-    } catch (err) {
-      renderErrorState(err);
-    } finally {
-      isLoadingGitHub = false;
-      if (refreshBtn) {
-        refreshBtn.disabled = false;
-        refreshBtn.textContent = defaultRefreshLabel;
-      }
-    }
-  };
-
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => loadGitHub(true));
-  }
-
-  await loadGitHub(false);
+  }, GITHUB_AUTO_REFRESH_MS);
 }
 
 /* --------------------------------------------------------------------------

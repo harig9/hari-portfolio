@@ -73,6 +73,7 @@
         },
         "sameAs": [
           "https://github.com/harig9",
+          "https://github.com/guruvugallahari9",
           "https://www.linkedin.com/in/guruvu-galla-hari/",
           "https://www.instagram.com/soul_boi_hari_9/"
         ]
@@ -793,23 +794,15 @@
         </div>
       </section>
 
-      <!-- 8. GitHub -->
+      <!-- 8. GitHub — Two Separate Profiles (harig9 & guruvugallahari9) -->
       <section id="github" class="section reveal">
         <div class="container">
           <div class="section-header section-header-split">
             <div>
-              <span class="section-kicker">Open Source</span>
-              <h2 class="section-title">GitHub</h2>
+              <span class="section-kicker">Open Source &middot; Auto-Synced Every 5 Min</span>
+              <h2 class="section-title">GitHub Profiles</h2>
             </div>
             <div class="github-header-actions">
-              <button
-                id="github-refresh-btn"
-                type="button"
-                class="btn btn-secondary btn-sm"
-                aria-label="Refresh GitHub statistics"
-              >
-                Refresh Stats
-              </button>
               <a
                 href="https://github.com/harig9"
                 target="_blank"
@@ -818,26 +811,65 @@
               >
                 @harig9
               </a>
+              <a
+                href="https://github.com/guruvugallahari9"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-secondary btn-sm"
+              >
+                @guruvugallahari9
+              </a>
             </div>
           </div>
 
-          <div id="github-content" class="glass-card github-card" aria-live="polite">
-            <div class="github-skeleton" aria-label="Loading public GitHub profile and repository stats">
-              <div class="github-skeleton-row">
-                <div class="skeleton-box skeleton-avatar"></div>
-                <div style="flex: 1; display: grid; gap: 0.5rem;">
-                  <div class="skeleton-box" style="width: 12rem; height: 1.15rem;"></div>
-                  <div class="skeleton-box" style="width: 18rem; max-width: 100%; height: 0.85rem;"></div>
+          <div id="github-profiles-root" class="github-profiles-stack">
+            <article
+              id="github-card-harig9"
+              class="glass-card github-card"
+              data-github-profile="harig9"
+              aria-live="polite"
+            >
+              <div class="github-skeleton" aria-label="Loading public GitHub profile and repositories for harig9">
+                <div class="github-skeleton-row">
+                  <div class="skeleton-box skeleton-avatar"></div>
+                  <div style="flex: 1; display: grid; gap: 0.5rem;">
+                    <div class="skeleton-box" style="width: 12rem; height: 1.15rem;"></div>
+                    <div class="skeleton-box" style="width: 18rem; max-width: 100%; height: 0.85rem;"></div>
+                  </div>
                 </div>
+                <div class="github-stats-grid">
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                </div>
+                <div class="skeleton-box" style="height: 6.5rem;"></div>
               </div>
-              <div class="github-stats-grid">
-                <div class="skeleton-box" style="height: 4.5rem;"></div>
-                <div class="skeleton-box" style="height: 4.5rem;"></div>
-                <div class="skeleton-box" style="height: 4.5rem;"></div>
-                <div class="skeleton-box" style="height: 4.5rem;"></div>
+            </article>
+
+            <article
+              id="github-card-guruvugallahari9"
+              class="glass-card github-card"
+              data-github-profile="guruvugallahari9"
+              aria-live="polite"
+            >
+              <div class="github-skeleton" aria-label="Loading public GitHub profile and repositories for guruvugallahari9">
+                <div class="github-skeleton-row">
+                  <div class="skeleton-box skeleton-avatar"></div>
+                  <div style="flex: 1; display: grid; gap: 0.5rem;">
+                    <div class="skeleton-box" style="width: 13rem; height: 1.15rem;"></div>
+                    <div class="skeleton-box" style="width: 18rem; max-width: 100%; height: 0.85rem;"></div>
+                  </div>
+                </div>
+                <div class="github-stats-grid">
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                  <div class="skeleton-box" style="height: 4.5rem;"></div>
+                </div>
+                <div class="skeleton-box" style="height: 6.5rem;"></div>
               </div>
-              <div class="skeleton-box" style="height: 7.5rem;"></div>
-            </div>
+            </article>
           </div>
         </div>
       </section>

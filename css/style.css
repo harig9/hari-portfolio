@@ -2463,6 +2463,148 @@ html:not(.dark) .repo-badge {
   color: var(--text-muted);
 }
 
+.github-profiles-stack {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+}
+
+.github-account-role {
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-cyan);
+  margin-bottom: 0.2rem;
+}
+
+.github-user-title {
+  font-size: 1.18rem;
+  line-height: 1.25;
+}
+
+.github-handle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+.github-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.github-refresh-btn .github-refresh-icon {
+  flex-shrink: 0;
+}
+
+.github-refresh-btn.is-loading .github-refresh-icon {
+  animation: proj-spin 0.85s linear infinite;
+}
+
+.github-refresh-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.github-rate-warning {
+  font-size: 0.8125rem;
+  color: #fbbf24;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.08);
+  line-height: 1.45;
+}
+
+html:not(.dark) .github-rate-warning {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.github-repos-block {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.github-repos-heading {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.github-repos-count {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 0.25rem;
+}
+
+.repo-name {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  word-break: break-word;
+}
+
+.github-repos-toggle-row {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 0.25rem;
+}
+
+.github-empty-repos {
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.github-empty-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.github-empty-desc {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  margin-top: 0.3rem;
+  line-height: 1.55;
+}
+
+.github-error-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.github-error-title {
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+
+.github-error-desc {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin-top: 0.25rem;
+  line-height: 1.5;
+}
+
+.github-footer-link {
+  color: var(--accent-cyan);
+  font-weight: 500;
+}
+
+.github-footer-link:hover {
+  text-decoration: underline;
+}
+
 /* ==========================================================================
    Resume CTA & Contact Form
    ========================================================================== */
