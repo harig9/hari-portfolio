@@ -151,6 +151,7 @@ function validateApprovedUrl(raw: unknown, allowedHost: string, origin: string):
       : new URL(trimmed);
 
     if (parsed.protocol !== 'https:') return undefined;
+    if (parsed.port) return undefined;
     if (isPrivateOrLocalHostname(parsed.hostname)) return undefined;
     if (parsed.hostname.toLowerCase() !== allowedHost.toLowerCase()) return undefined;
     if (parsed.username || parsed.password) return undefined;

@@ -1297,28 +1297,44 @@
       </div>
     </div>
 
-    <!-- Learning Journey Fullscreen Screenshot Preview Modal -->
+    <!-- Learning Journey Fullscreen Screenshot Preview Modal (with Zoom) -->
     <div id="learning-shot-modal" class="modal-backdrop cert-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shot-modal-title">
       <div class="modal-panel modal-fullscreen">
-        <div class="modal-header">
+        <div class="modal-header cert-modal-header">
           <div style="min-width: 0;">
             <h3 id="shot-modal-title" style="font-size: 1rem;">Coding Screenshot</h3>
             <p id="shot-modal-counter" class="mono-tabular" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;" hidden></p>
           </div>
-          <div class="cert-toolbar-group">
-            <button id="shot-modal-prev" type="button" class="btn btn-secondary btn-xs" aria-label="Previous screenshot" hidden>
-              Prev
-            </button>
-            <button id="shot-modal-next" type="button" class="btn btn-secondary btn-xs" aria-label="Next screenshot" hidden>
-              Next
-            </button>
-            <button type="button" class="icon-btn" data-close-shot-modal aria-label="Close screenshot preview">
-              ✕
-            </button>
+          <div class="cert-modal-toolbar" role="toolbar" aria-label="Screenshot preview controls">
+            <div class="cert-toolbar-group">
+              <button id="shot-zoom-out" type="button" class="btn btn-secondary btn-xs" aria-label="Zoom out screenshot">
+                −
+              </button>
+              <span id="shot-zoom-label" class="cert-toolbar-readout mono-tabular" aria-live="polite">
+                100%
+              </span>
+              <button id="shot-zoom-in" type="button" class="btn btn-secondary btn-xs" aria-label="Zoom in screenshot">
+                +
+              </button>
+              <button id="shot-zoom-reset" type="button" class="btn btn-secondary btn-xs" aria-label="Reset screenshot zoom">
+                Reset
+              </button>
+            </div>
+            <div class="cert-toolbar-group">
+              <button id="shot-modal-prev" type="button" class="btn btn-secondary btn-xs" aria-label="Previous screenshot" hidden>
+                Prev
+              </button>
+              <button id="shot-modal-next" type="button" class="btn btn-secondary btn-xs" aria-label="Next screenshot" hidden>
+                Next
+              </button>
+              <button type="button" class="icon-btn" data-close-shot-modal aria-label="Close screenshot preview">
+                ✕
+              </button>
+            </div>
           </div>
         </div>
-        <div class="lj-shot-modal-stage">
-          <img id="shot-modal-img" class="lj-shot-modal-img" alt="" referrerpolicy="no-referrer" />
+        <div id="shot-modal-stage" class="lj-shot-modal-stage">
+          <img id="shot-modal-img" class="lj-shot-modal-img" alt="" title="Click image to toggle zoom" referrerpolicy="no-referrer" />
           <div id="shot-modal-fallback" class="lj-shot-modal-fallback" hidden>
             <p>Unable to load this screenshot preview.</p>
           </div>

@@ -326,6 +326,7 @@ function renderCardHtml(state: ProjectRuntimeState): string {
         }
       : null;
 
+  const isLocalThumb = !state.screenshots[0] && Boolean(state.baseline.thumbnailUrl);
   const thumbnailHtml = heroShot
     ? `
       <div class="project-thumb-frame">
@@ -333,6 +334,7 @@ function renderCardHtml(state: ProjectRuntimeState): string {
           src="${esc(heroShot.url)}"
           alt="${esc(heroShot.alt)}"
           class="project-thumb-img"
+          ${isLocalThumb ? 'width="1376" height="768"' : ''}
           loading="lazy"
           decoding="async"
           referrerpolicy="no-referrer"
@@ -724,6 +726,7 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
   let activeModalProjectId: ApprovedProjectId | null = null;
   let lastTriggerEl: HTMLElement | null = null;
   let lastGlobalSyncAt = 0;
+  const inFlightSyncIds = new Set<ApprovedProjectId>();
 
   // Hydrate initial state from baseline + last valid localStorage cache (with status = Checking)
   const cachedStore = readCacheStore();
@@ -819,6 +822,7 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
     renderModal(projectId);
     modal.classList.add('open');
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('modal-open');
     const closeBtn = modal.querySelector('[data-close-project-modal]') as HTMLElement | null;
     if (closeBtn) closeBtn.focus();
   }
@@ -828,6 +832,7 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
     modal.classList.remove('open');
     activeModalProjectId = null;
     document.body.style.overflow = '';
+    document.body.classList.remove('modal-open');
     if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
       lastTriggerEl.focus();
     }
@@ -918,10 +923,20 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
   }
 
   async function syncProjects(target: ApprovedProjectId | 'all', force = false): Promise<void> {
-    const ids: ApprovedProjectId[] =
+    const requestedIds: ApprovedProjectId[] =
       target === 'all' ? ['jobhub-pro', 'healthlead-ai'] : [target];
+    const ids = requestedIds.filter((id) => !inFlightSyncIds.has(id));
+    if (ids.length === 0) return;
+
+    const effectiveTarget: ApprovedProjectId | 'all' =
+      ids.length === 2 ? 'all' : ids[0];
+
+    if (effectiveTarget === 'all') {
+      lastGlobalSyncAt = Date.now();
+    }
 
     for (const id of ids) {
+      inFlightSyncIds.add(id);
       const prev = stateMap.get(id);
       if (!prev) continue;
       stateMap.set(id, {
@@ -935,7 +950,7 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
 
     try {
       const params = new URLSearchParams();
-      params.set('projectId', target);
+      params.set('projectId', effectiveTarget);
       if (force) params.set('force', '1');
       params.set('_t', Date.now().toString(36));
 
@@ -951,7 +966,6 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
 
       if (!response.ok) {
         applySyncFailure(ids);
-        renderAll();
         return;
       }
 
@@ -963,11 +977,10 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
 
       if (!payload.ok) {
         applySyncFailure(ids);
-        renderAll();
         return;
       }
 
-      if (target === 'all' && Array.isArray(payload.projects)) {
+      if (effectiveTarget === 'all' && Array.isArray(payload.projects)) {
         for (const item of payload.projects) {
           applyServerResult(item);
         }
@@ -979,9 +992,12 @@ export function initProjectsSync(onDomUpdated?: (scope: HTMLElement) => void): v
       }
     } catch {
       applySyncFailure(ids);
+    } finally {
+      for (const id of ids) {
+        inFlightSyncIds.delete(id);
+      }
+      renderAll();
     }
-
-    renderAll();
   }
 
   // Event delegation on #projects-app

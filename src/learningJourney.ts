@@ -12,6 +12,8 @@ interface LearningStats {
   totalLearningDays: number;
   totalLoggedLessons: number;
   completedLessons: number;
+  challengeTotalDays: number;
+  remainingChallengeDays: number;
   inProgressLessons: number;
   completedExercises: number;
   totalExercises: number;
@@ -230,8 +232,12 @@ function computeLearningStats(entries: LearningEntry[]): LearningStats {
     latestInProgress?.category || latestEntry?.category || 'Python';
 
   const totalLoggedLessons = entries.length;
+  const challengeTotalDays = LEARNING_JOURNEY_META.challengeTotalDays;
+  const remainingChallengeDays = Math.max(0, challengeTotalDays - completedLessons);
   const overallProgressPercent =
-    totalLoggedLessons > 0 ? Math.round((completedLessons / totalLoggedLessons) * 100) : 0;
+    challengeTotalDays > 0
+      ? Math.min(100, Math.round((completedLessons / challengeTotalDays) * 100))
+      : 0;
 
   let activeCategoriesCount = 0;
   categoryCounts.forEach((counts) => {
@@ -242,6 +248,8 @@ function computeLearningStats(entries: LearningEntry[]): LearningStats {
     totalLearningDays: uniqueDates.size,
     totalLoggedLessons,
     completedLessons,
+    challengeTotalDays,
+    remainingChallengeDays,
     inProgressLessons,
     completedExercises,
     totalExercises,
@@ -574,18 +582,51 @@ function renderEntryCardHtml(entry: LearningEntry): string {
     ? `
       <div class="lj-block">
         <div class="lj-block-head-row">
-          <h4 class="lj-block-heading">Learning Mini-Projects</h4>
-          <span class="lj-block-count">Practice build</span>
+          <h4 class="lj-block-heading">Practical Mini-Project</h4>
+          <span class="lj-block-count">Learning build</span>
         </div>
         <div class="lj-mini-grid">
           ${entry.miniProjects
             .map((mp) => {
               const repo = sanitizeExternalUrl(mp.repoUrl);
               const demo = sanitizeExternalUrl(mp.demoUrl);
+              const featuresHtml =
+                Array.isArray(mp.features) && mp.features.length > 0
+                  ? `
+                    <div class="lj-mini-subblock">
+                      <p class="lj-mini-sublabel">Features</p>
+                      <ul class="lj-mini-features">
+                        ${mp.features.map((feat) => `<li>${esc(feat)}</li>`).join('')}
+                      </ul>
+                    </div>
+                  `
+                  : '';
+              const outputHtml =
+                Array.isArray(mp.sampleOutput) && mp.sampleOutput.length > 0
+                  ? `
+                    <div class="lj-mini-subblock">
+                      <p class="lj-mini-sublabel">Sample Project Output</p>
+                      <div class="lj-mini-output-grid mono-tabular">
+                        ${mp.sampleOutput
+                          .map(
+                            (row) => `
+                              <div class="lj-mini-output-item">
+                                <span class="lj-mini-output-label">${esc(row.label)}</span>
+                                <span class="lj-mini-output-val">${esc(row.value)}</span>
+                              </div>
+                            `
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `
+                  : '';
               return `
                 <div class="lj-mini-item">
                   <p class="lj-mini-title">${esc(mp.title)}</p>
                   <p class="lj-mini-summary">${esc(mp.summary)}</p>
+                  ${featuresHtml}
+                  ${outputHtml}
                   ${
                     repo || demo
                       ? `<div class="lj-mini-links">
@@ -756,10 +797,19 @@ function renderEntryCardHtml(entry: LearningEntry): string {
     `
     : '';
 
+  const toolsLine =
+    Array.isArray(entry.tools) && entry.tools.length > 0
+      ? `<p class="lj-entry-tags"><span class="lj-tags-label">Tools Used:</span> ${esc(entry.tools.join(' · '))}</p>`
+      : '';
+
   const tagsLine =
     entry.tags.length > 0
       ? `<p class="lj-entry-tags"><span class="lj-tags-label">Topics:</span> ${esc(entry.tags.join(' · '))}</p>`
       : '';
+
+  const challengeMeta = entry.challenge
+    ? `<span aria-hidden="true">·</span><span>${esc(entry.challenge)}</span>`
+    : '';
 
   return `
     <article id="learning-entry-${esc(entry.id)}" class="glass-card lj-timeline-card" data-entry-id="${esc(entry.id)}">
@@ -770,11 +820,13 @@ function renderEntryCardHtml(entry: LearningEntry): string {
           <time datetime="${esc(entry.date)}">${esc(dateLabel)}</time>
           <span aria-hidden="true">·</span>
           <span>${esc(entry.category)}</span>
+          ${challengeMeta}
           <span aria-hidden="true">·</span>
           <span class="lj-status-text lj-status--${esc(entry.status)}">${esc(statusLabel)}</span>
         </div>
         <h3 class="lj-entry-title">${esc(entry.title)}</h3>
         <p class="lj-entry-desc">${esc(entry.description)}</p>
+        ${toolsLine}
         ${tagsLine}
       </div>
 
@@ -797,15 +849,61 @@ function initScreenshotModal() {
   const modal = document.getElementById('learning-shot-modal');
   const titleEl = document.getElementById('shot-modal-title');
   const counterEl = document.getElementById('shot-modal-counter');
+  const stageEl = document.getElementById('shot-modal-stage');
   const imgEl = document.getElementById('shot-modal-img') as HTMLImageElement | null;
   const fallbackEl = document.getElementById('shot-modal-fallback');
   const captionEl = document.getElementById('shot-modal-caption');
   const prevBtn = document.getElementById('shot-modal-prev') as HTMLButtonElement | null;
   const nextBtn = document.getElementById('shot-modal-next') as HTMLButtonElement | null;
+  const zoomOutBtn = document.getElementById('shot-zoom-out') as HTMLButtonElement | null;
+  const zoomInBtn = document.getElementById('shot-zoom-in') as HTMLButtonElement | null;
+  const zoomResetBtn = document.getElementById('shot-zoom-reset') as HTMLButtonElement | null;
+  const zoomLabelEl = document.getElementById('shot-zoom-label');
 
   let currentShots: LearningScreenshot[] = [];
   let currentIndex = 0;
   let currentTitle = '';
+  let zoomScale = 1;
+
+  const MIN_ZOOM = 0.5;
+  const MAX_ZOOM = 3;
+  const ZOOM_STEP = 0.25;
+
+  const applyZoom = () => {
+    if (!imgEl) return;
+    const pct = Math.round(zoomScale * 100);
+    if (zoomLabelEl) zoomLabelEl.textContent = `${pct}%`;
+    if (zoomOutBtn) zoomOutBtn.disabled = zoomScale <= MIN_ZOOM;
+    if (zoomInBtn) zoomInBtn.disabled = zoomScale >= MAX_ZOOM;
+
+    if (zoomScale === 1) {
+      imgEl.style.width = '';
+      imgEl.style.maxWidth = '';
+      imgEl.style.maxHeight = '';
+      imgEl.classList.remove('is-zoomed');
+      stageEl?.classList.remove('is-zoomed');
+    } else {
+      imgEl.style.width = `${pct}%`;
+      imgEl.style.maxWidth = 'none';
+      imgEl.style.maxHeight = 'none';
+      imgEl.classList.add('is-zoomed');
+      stageEl?.classList.add('is-zoomed');
+    }
+  };
+
+  const resetZoom = () => {
+    zoomScale = 1;
+    applyZoom();
+    if (stageEl) {
+      stageEl.scrollTop = 0;
+      stageEl.scrollLeft = 0;
+    }
+  };
+
+  const adjustZoom = (delta: number) => {
+    zoomScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((zoomScale + delta).toFixed(2))));
+    applyZoom();
+  };
 
   const renderShot = () => {
     const shot = currentShots[currentIndex];
@@ -834,6 +932,7 @@ function initScreenshotModal() {
     imgEl.hidden = false;
     imgEl.alt = shot.alt;
     imgEl.src = safeSrc;
+    resetZoom();
   };
 
   if (imgEl) {
@@ -841,13 +940,22 @@ function initScreenshotModal() {
       imgEl.hidden = true;
       if (fallbackEl) fallbackEl.hidden = false;
     });
+    imgEl.addEventListener('click', () => {
+      zoomScale = zoomScale === 1 ? 1.75 : 1;
+      applyZoom();
+    });
   }
+
+  if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => adjustZoom(-ZOOM_STEP));
+  if (zoomInBtn) zoomInBtn.addEventListener('click', () => adjustZoom(ZOOM_STEP));
+  if (zoomResetBtn) zoomResetBtn.addEventListener('click', resetZoom);
 
   const closeModal = () => {
     if (!modal || !modal.classList.contains('open')) return;
     modal.classList.remove('open');
     document.body.style.overflow = '';
     document.body.classList.remove('modal-open');
+    resetZoom();
     if (imgEl) imgEl.removeAttribute('src');
   };
 
@@ -901,6 +1009,15 @@ function initScreenshotModal() {
       e.preventDefault();
       currentIndex += 1;
       renderShot();
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      adjustZoom(ZOOM_STEP);
+    } else if (e.key === '-') {
+      e.preventDefault();
+      adjustZoom(-ZOOM_STEP);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      resetZoom();
     }
   });
 
@@ -938,9 +1055,9 @@ export function initLearningJourney(onDomMutated?: (root: ParentNode) => void): 
     <div class="lj-overview-meta">
       <span>Started ${esc(formatReadableDate(LEARNING_JOURNEY_META.startDate))}</span>
       <span aria-hidden="true">·</span>
-      <span>Career Goal: ${esc(LEARNING_JOURNEY_META.careerGoal)}</span>
+      <span>${esc(LEARNING_JOURNEY_META.challengeName)}</span>
       <span aria-hidden="true">·</span>
-      <span>Current Focus: ${esc(LEARNING_JOURNEY_META.currentLearning)}</span>
+      <span>Career Goal: ${esc(LEARNING_JOURNEY_META.careerGoal)}</span>
       <span aria-hidden="true">·</span>
       <a href="${esc(LEARNING_JOURNEY_META.linkedinProfileUrl)}" target="_blank" rel="noopener noreferrer" class="lj-inline-link">
         LinkedIn Daily Log →
@@ -950,27 +1067,27 @@ export function initLearningJourney(onDomMutated?: (root: ParentNode) => void): 
     <!-- Bento Dashboard -->
     <div class="lj-bento-grid">
       <div class="glass-card lj-kpi-card">
-        <p class="lj-kpi-label">Total Learning Days</p>
-        <p class="lj-kpi-value mono-tabular">${stats.totalLearningDays}</p>
-        <p class="lj-kpi-hint">Since ${esc(formatShortDate(LEARNING_JOURNEY_META.startDate))}</p>
+        <p class="lj-kpi-label">Completed Days</p>
+        <p class="lj-kpi-value mono-tabular">${stats.completedLessons}/${stats.challengeTotalDays}</p>
+        <p class="lj-kpi-hint mono-tabular">Since ${esc(formatShortDate(LEARNING_JOURNEY_META.startDate))}</p>
       </div>
 
       <div class="glass-card lj-kpi-card">
-        <p class="lj-kpi-label">Completed Lessons</p>
-        <p class="lj-kpi-value mono-tabular">${stats.completedLessons}</p>
-        <p class="lj-kpi-hint mono-tabular">of ${stats.totalLoggedLessons} logged</p>
+        <p class="lj-kpi-label">Overall Progress</p>
+        <p class="lj-kpi-value mono-tabular">${stats.overallProgressPercent}%</p>
+        <p class="lj-kpi-hint">${esc(LEARNING_JOURNEY_META.challengeName)}</p>
       </div>
 
       <div class="glass-card lj-kpi-card">
-        <p class="lj-kpi-label">Practice Exercises</p>
-        <p class="lj-kpi-value mono-tabular">${stats.completedExercises}</p>
-        <p class="lj-kpi-hint">${esc(exerciseHint)}</p>
+        <p class="lj-kpi-label">Remaining Days</p>
+        <p class="lj-kpi-value mono-tabular">${stats.remainingChallengeDays}</p>
+        <p class="lj-kpi-hint mono-tabular">of ${stats.challengeTotalDays}-day challenge</p>
       </div>
 
       <div class="glass-card lj-kpi-card">
         <p class="lj-kpi-label">Learning Streak</p>
         <p class="lj-kpi-value mono-tabular">${esc(streakLabel)}</p>
-        <p class="lj-kpi-hint mono-tabular">Longest: ${stats.longestStreak} ${stats.longestStreak === 1 ? 'day' : 'days'}</p>
+        <p class="lj-kpi-hint mono-tabular">Longest: ${stats.longestStreak} ${stats.longestStreak === 1 ? 'day' : 'days'} · ${esc(exerciseHint)}</p>
       </div>
 
       <!-- Current Focus & Real Progress -->
@@ -980,19 +1097,19 @@ export function initLearningJourney(onDomMutated?: (root: ParentNode) => void): 
             <p class="lj-kpi-label">Current Learning Topic</p>
             <h3 class="lj-focus-topic">${esc(stats.currentTopic)}</h3>
             <p class="lj-focus-sub">
-              Category: ${esc(stats.currentCategory)} · Track: ${esc(LEARNING_JOURNEY_META.currentLearning)}
+              Category: ${esc(stats.currentCategory)} · ${esc(LEARNING_JOURNEY_META.challengeName)}
             </p>
           </div>
           <div class="lj-progress-readout mono-tabular">
             <span class="lj-progress-pct">${stats.overallProgressPercent}%</span>
-            <span class="lj-progress-ratio">${stats.completedLessons} / ${stats.totalLoggedLessons} lessons</span>
+            <span class="lj-progress-ratio">${stats.completedLessons} / ${stats.challengeTotalDays} days</span>
           </div>
         </div>
 
         <div
           class="lj-progress-track"
           role="progressbar"
-          aria-label="Overall completed lessons progress"
+          aria-label="20-Day Python Learning Challenge progress"
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow="${stats.overallProgressPercent}"
@@ -1001,7 +1118,7 @@ export function initLearningJourney(onDomMutated?: (root: ParentNode) => void): 
         </div>
 
         <div class="lj-focus-foot">
-          <span>Calculated directly from actual completed lessons (${stats.completedLessons} completed, ${stats.inProgressLessons} in progress).</span>
+          <span>Completed ${stats.completedLessons} of ${stats.challengeTotalDays} days (${stats.remainingChallengeDays} remaining).</span>
           <span class="mono-tabular">${stats.activeCategoriesCount} / ${stats.totalCategoriesCount} roadmap tracks started</span>
         </div>
       </div>

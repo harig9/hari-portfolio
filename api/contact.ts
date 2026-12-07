@@ -63,25 +63,32 @@ function isValidFormspreeUrl(url: string): boolean {
   }
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
-  res.setHeader('Content-Type', 'application/json');
+export interface ContactSubmissionResult {
+  status: number;
+  payload: Record<string, unknown>;
+}
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    res.status(405).json({ ok: false, error: 'Method not allowed.' });
-    return;
-  }
+const MAX_STRING_BODY_BYTES = 64 * 1024;
 
+export async function processContactSubmission(rawBody: unknown): Promise<ContactSubmissionResult> {
   let parsedBody: ContactPayload = {};
-  if (typeof req.body === 'string') {
-    try {
-      parsedBody = JSON.parse(req.body) as ContactPayload;
-    } catch {
-      res.status(400).json({ ok: false, error: 'Invalid JSON payload.' });
-      return;
+  if (typeof rawBody === 'string') {
+    if (rawBody.length > MAX_STRING_BODY_BYTES) {
+      return {
+        status: 413,
+        payload: { ok: false, error: 'Submission payload is too large.' },
+      };
     }
-  } else if (req.body && typeof req.body === 'object') {
-    parsedBody = req.body as ContactPayload;
+    try {
+      parsedBody = JSON.parse(rawBody) as ContactPayload;
+    } catch {
+      return {
+        status: 400,
+        payload: { ok: false, error: 'Invalid JSON payload.' },
+      };
+    }
+  } else if (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)) {
+    parsedBody = rawBody as ContactPayload;
   }
 
   const name = typeof parsedBody.name === 'string' ? parsedBody.name.trim() : '';
@@ -90,33 +97,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const message = typeof parsedBody.message === 'string' ? parsedBody.message.trim() : '';
 
   if (name.length < 2 || name.length > 100) {
-    res.status(400).json({ ok: false, error: 'Please enter your name (2–100 characters).' });
-    return;
+    return {
+      status: 400,
+      payload: { ok: false, error: 'Please enter your name (2–100 characters).' },
+    };
   }
   if (!isValidEmail(email) || email.length > 160) {
-    res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
-    return;
+    return {
+      status: 400,
+      payload: { ok: false, error: 'Please enter a valid email address.' },
+    };
   }
   if (subject.length < 3 || subject.length > 150) {
-    res.status(400).json({ ok: false, error: 'Please enter a subject (3–150 characters).' });
-    return;
+    return {
+      status: 400,
+      payload: { ok: false, error: 'Please enter a subject (3–150 characters).' },
+    };
   }
   if (message.length < 10 || message.length > 3000) {
-    res.status(400).json({ ok: false, error: 'Please enter a message (10–3000 characters).' });
-    return;
+    return {
+      status: 400,
+      payload: { ok: false, error: 'Please enter a message (10–3000 characters).' },
+    };
   }
 
   const formspreeEndpoint = process.env.FORMSPREE_ENDPOINT?.trim() || '';
   const contactToEmail = process.env.CONTACT_TO_EMAIL?.trim() || '';
 
   if (!formspreeEndpoint || !isValidFormspreeUrl(formspreeEndpoint)) {
-    res.status(200).json({
-      ok: false,
-      unconfigured: true,
-      message:
-        'Direct contact options are ready below. Choose Email or WhatsApp to send your pre-filled message right away.',
-    });
-    return;
+    return {
+      status: 200,
+      payload: {
+        ok: false,
+        unconfigured: true,
+        message:
+          'Direct contact options are ready below. Choose Email or WhatsApp to send your pre-filled message right away.',
+      },
+    };
   }
 
   try {
@@ -151,22 +168,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         'Formspree could not accept this submission right now.';
       const statusCode =
         upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502;
-      res.status(statusCode).json({
-        ok: false,
-        error: upstreamError,
-        ...(Array.isArray(responseData.errors) ? { errors: responseData.errors } : {}),
-      });
-      return;
+      return {
+        status: statusCode,
+        payload: {
+          ok: false,
+          error: upstreamError,
+          ...(Array.isArray(responseData.errors) ? { errors: responseData.errors } : {}),
+        },
+      };
     }
 
-    res.status(200).json({
-      ok: true,
-      message: 'Your message has been sent successfully via Formspree.',
-    });
+    return {
+      status: 200,
+      payload: {
+        ok: true,
+        message: 'Your message has been sent successfully via Formspree.',
+      },
+    };
   } catch {
-    res.status(502).json({
-      ok: false,
-      error: 'Unable to reach Formspree right now. Please use the direct email or WhatsApp options below.',
-    });
+    return {
+      status: 502,
+      payload: {
+        ok: false,
+        error: 'Unable to reach Formspree right now. Please use the direct email or WhatsApp options below.',
+      },
+    };
   }
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    res.status(405).json({ ok: false, error: 'Method not allowed.' });
+    return;
+  }
+
+  const result = await processContactSubmission(req.body);
+  res.status(result.status).json(result.payload);
 }

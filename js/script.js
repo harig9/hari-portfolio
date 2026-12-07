@@ -1,10 +1,35 @@
 // Guruvu Galla Hari — Portfolio Interactive Controller (Vanilla ES6+ JavaScript)
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { initLearningJourney } from '../src/learningJourney.ts';
 import { initProjectsSync } from '../src/projectsSync.ts';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+let pdfjsLoaderPromise = null;
+
+async function loadPdfJs() {
+  if (!pdfjsLoaderPromise) {
+    pdfjsLoaderPromise = Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ])
+      .then(([pdfjsLib, workerMod]) => {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
+        return pdfjsLib;
+      })
+      .catch((err) => {
+        pdfjsLoaderPromise = null;
+        throw err;
+      });
+  }
+  return pdfjsLoaderPromise;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
 
 
 const PORTFOLIO_CONFIG = {
@@ -33,8 +58,8 @@ const PORTFOLIO_CONFIG = {
     },
   ],
   photoPath: '/assets/profile.jpg',
-  // Set your public Google Drive or hosted PDF resume URL here (or via VITE_RESUME_URL / public/assets/resume.pdf)
-  resumeUrl: '',
+  // Public resume URL used directly when VITE_RESUME_URL is not overridden in the environment
+  resumeUrl: 'https://drive.google.com/file/d/1fkflY9KBlTm7MKV8RIVVqAjuKJn2Kfg3/view',
   typingTitles: [
     'Full Stack Developer',
     'Aspiring Data Analyst',
@@ -67,8 +92,6 @@ const PORTFOLIO_CONFIG = {
 };
 
 function resolveConfiguredResumeUrl() {
-  const direct = typeof PORTFOLIO_CONFIG.resumeUrl === 'string' ? PORTFOLIO_CONFIG.resumeUrl.trim() : '';
-  if (direct) return direct;
   try {
     const envResume = import.meta?.env?.VITE_RESUME_URL;
     if (typeof envResume === 'string' && envResume.trim()) {
@@ -77,7 +100,8 @@ function resolveConfiguredResumeUrl() {
   } catch {
     // Not running under Vite module env
   }
-  return '';
+  const direct = typeof PORTFOLIO_CONFIG.resumeUrl === 'string' ? PORTFOLIO_CONFIG.resumeUrl.trim() : '';
+  return direct || '';
 }
 
 let assetState = {
@@ -254,8 +278,18 @@ function initNavigation() {
     });
   };
 
+  let scrollTicking = false;
+  const handleScroll = () => {
+    if (scrollTicking) return;
+    scrollTicking = true;
+    window.requestAnimationFrame(() => {
+      scrollTicking = false;
+      onScroll();
+    });
+  };
+
   onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('scroll', handleScroll, { passive: true });
 }
 
 /* --------------------------------------------------------------------------
@@ -322,7 +356,6 @@ const REVEAL_CARD_SELECTOR = [
   '.lj-timeline-card',
   '.cert-card',
   '.github-stat-box',
-  '.github-popular-card',
   '.repo-card',
   '.contact-info-card',
   '.contact-form-card',
@@ -458,43 +491,32 @@ function initSkillFilter() {
    6. Assets Check (Profile Photo, Certificate PDFs, Resume URL)
    -------------------------------------------------------------------------- */
 async function initAssetsAndResume() {
-  // Wire resume links immediately so clicks work without waiting for network checks
+  // Wire resume links and profile photos immediately without blocking network probes
   wireResumeActions();
   renderProfilePhotos();
 
-  // Verify bundled static assets directly via HEAD (works identically on Vercel and Express with zero /api 404s)
-  await Promise.all([
-    (async () => {
-      try {
-        const r = await fetch(PORTFOLIO_CONFIG.photoPath, { method: 'HEAD' });
-        const ct = (r.headers.get('content-type') || '').toLowerCase();
-        assetState.photo = r.ok && !ct.includes('text/html');
-      } catch {
-        assetState.photo = false;
-      }
-    })(),
-    ...Object.values(PORTFOLIO_CONFIG.certificates).map(async (cert) => {
-      try {
-        const r = await fetch(encodeURI(cert.filePath), { method: 'HEAD' });
-        const ct = (r.headers.get('content-type') || '').toLowerCase();
-        assetState.certificates[cert.id] = r.ok && !ct.includes('text/html');
-      } catch {
-        assetState.certificates[cert.id] = false;
-      }
+  // Bind image-based certificate previews immediately
+  void renderCertificatePreviews({ includeImages: true, includePdf: false });
 
-      if (cert.imagePath) {
-        try {
-          const imgRes = await fetch(encodeURI(cert.imagePath), { method: 'HEAD' });
-          const imgCt = (imgRes.headers.get('content-type') || '').toLowerCase();
-          assetState.certificateImages[cert.id] = imgRes.ok && imgCt.startsWith('image/');
-        } catch {
-          assetState.certificateImages[cert.id] = false;
+  // Defer loading pdfjs-dist and rendering PDF canvases until #certifications approaches the viewport
+  const certsSection = document.getElementById('certifications');
+  if (certsSection && 'IntersectionObserver' in window) {
+    let triggered = false;
+    const certObserver = new IntersectionObserver(
+      (entries, observer) => {
+        if (triggered) return;
+        if (entries.some((entry) => entry.isIntersecting || entry.intersectionRatio > 0)) {
+          triggered = true;
+          observer.disconnect();
+          void renderCertificatePreviews({ includeImages: false, includePdf: true });
         }
-      }
-    }),
-  ]);
-
-  await renderCertificatePreviews();
+      },
+      { rootMargin: '320px 0px' }
+    );
+    certObserver.observe(certsSection);
+  } else {
+    void renderCertificatePreviews({ includeImages: false, includePdf: true });
+  }
 }
 
 function createProfilePhotoNode({ variant = 'hero', floating = false, loading = 'lazy', priority = 'auto' }) {
@@ -592,11 +614,12 @@ async function getCachedPdfDocument(cert) {
   }
   if (!pdfDocPromiseCache.has(cert.id)) {
     const url = encodeURI(cert.filePath);
-    const task = pdfjsLib.getDocument({ url });
-    const promise = task.promise.catch((err) => {
-      pdfDocPromiseCache.delete(cert.id);
-      throw err;
-    });
+    const promise = loadPdfJs()
+      .then((pdfjsLib) => pdfjsLib.getDocument({ url }).promise)
+      .catch((err) => {
+        pdfDocPromiseCache.delete(cert.id);
+        throw err;
+      });
     pdfDocPromiseCache.set(cert.id, promise);
   }
   return pdfDocPromiseCache.get(cert.id);
@@ -639,7 +662,7 @@ async function renderPdfPageOnCanvas(
   }).promise;
 }
 
-async function renderCertificatePreviews() {
+async function renderCertificatePreviews({ includeImages = true, includePdf = true } = {}) {
   const certs = Object.values(PORTFOLIO_CONFIG.certificates);
 
   await Promise.all(
@@ -648,7 +671,7 @@ async function renderCertificatePreviews() {
       if (!previewContainer) return;
 
       if (cert.previewMode === 'image' && cert.imagePath) {
-        if (previewContainer.dataset.imageBound === 'true') return;
+        if (!includeImages || previewContainer.dataset.imageBound === 'true') return;
 
         let cardImg = previewContainer.querySelector('img.cert-card-img');
         if (!cardImg) {
@@ -677,7 +700,7 @@ async function renderCertificatePreviews() {
           previewContainer.innerHTML = `
             <div class="cert-placeholder">
               <div class="cert-placeholder-icon" aria-hidden="true">IMG</div>
-              <p style="font-weight: 600; font-size: 0.88rem;">${cert.fileName}</p>
+              <p style="font-weight: 600; font-size: 0.88rem;">${escapeHtml(cert.fileName)}</p>
               <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
                 Preview image unavailable. Use Download PDF below.
               </p>
@@ -698,7 +721,7 @@ async function renderCertificatePreviews() {
         return;
       }
 
-      if (previewContainer.dataset.pdfRendered === 'true') return;
+      if (!includePdf || previewContainer.dataset.pdfRendered === 'true') return;
       if (!assetState.certificates[cert.id]) return;
 
       previewContainer.innerHTML = `
@@ -750,7 +773,7 @@ async function renderCertificatePreviews() {
         previewContainer.innerHTML = `
           <div class="cert-placeholder">
             <div class="cert-placeholder-icon" aria-hidden="true">PDF</div>
-            <p style="font-weight: 600; font-size: 0.88rem;">${cert.fileName}</p>
+            <p style="font-weight: 600; font-size: 0.88rem;">${escapeHtml(cert.fileName)}</p>
             <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
               ${err?.message ? 'Inline preview unavailable. ' : ''}Use View Certificate or Download below.
             </p>
@@ -1161,7 +1184,11 @@ function initModals() {
   });
 
   window.addEventListener('keydown', (e) => {
+    const certOpen = Boolean(pdfModal && pdfModal.classList.contains('open'));
+    const noticeOpen = Boolean(noticeModal && noticeModal.classList.contains('open'));
+
     if (e.key === 'Escape') {
+      if (!certOpen && !noticeOpen) return;
       if (document.fullscreenElement || viewerState.isFullscreenFallback) {
         void exitFullscreenIfActive();
         return;
@@ -1169,7 +1196,7 @@ function initModals() {
       closeAllModals();
       return;
     }
-    if (!pdfModal || !pdfModal.classList.contains('open')) return;
+    if (!certOpen) return;
 
     if (e.key === 'ArrowRight' && viewerState.mode === 'pdf') {
       e.preventDefault();
@@ -1252,6 +1279,7 @@ function initModals() {
     if (noticeWhatsapp) {
       noticeWhatsapp.style.display = showContactButtons ? 'inline-flex' : 'none';
     }
+    document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');
     noticeModal.classList.add('open');
   };
@@ -1365,7 +1393,10 @@ function initModals() {
 function sanitizeResumeUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return '';
   const trimmed = url.trim();
-  if (trimmed.startsWith('/assets/')) return trimmed;
+  if (trimmed.startsWith('/assets/')) {
+    if (trimmed.includes('..') || trimmed.includes('\\')) return '';
+    return encodeURI(trimmed);
+  }
   return sanitizeExternalUrl(trimmed);
 }
 
@@ -1373,15 +1404,19 @@ function getResumeTargetUrl(url, mode) {
   const safeUrl = sanitizeResumeUrl(url);
   if (!safeUrl) return '';
   if (mode === 'download') {
-    const fileMatch = safeUrl.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
-    if (fileMatch && fileMatch[1]) {
-      return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileMatch[1])}`;
-    }
     try {
       const parsed = new URL(safeUrl);
-      const idParam = parsed.searchParams.get('id');
-      if (parsed.hostname.includes('drive.google.com') && idParam) {
-        return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(idParam)}`;
+      const isGoogleDriveHost =
+        parsed.hostname === 'drive.google.com' || parsed.hostname.endsWith('.drive.google.com');
+      if (isGoogleDriveHost) {
+        const pathMatch = parsed.pathname.match(/^\/file\/d\/([^/?#]+)/i);
+        if (pathMatch && pathMatch[1]) {
+          return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(pathMatch[1])}`;
+        }
+        const idParam = parsed.searchParams.get('id');
+        if (idParam) {
+          return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(idParam)}`;
+        }
       }
     } catch {
       // Relative path or non-Google Drive URL
@@ -1593,6 +1628,7 @@ async function fetchGitHubProfileAndRepos(username, forceRefresh = false) {
     const user = await userRes.json();
     let repos = [];
     let staleWarning = '';
+    let reposFailed = false;
 
     if (reposRes.ok) {
       const parsedRepos = await reposRes.json();
@@ -1602,16 +1638,24 @@ async function fetchGitHubProfileAndRepos(username, forceRefresh = false) {
       staleWarning = rateLimited
         ? 'GitHub repository list hit API rate limit; showing last cached repositories.'
         : `Could not refresh repository list (HTTP ${reposRes.status}); showing cached repositories.`;
+    } else {
+      reposFailed = true;
+      staleWarning = rateLimited
+        ? 'GitHub repository list hit API rate limit temporarily. Try refreshing in a few minutes.'
+        : `Could not load public repositories right now (HTTP ${reposRes.status}). Try refreshing shortly.`;
     }
 
     const fetchedAt = Date.now();
-    writeGitHubCache(username, user, repos);
+    if (!reposFailed) {
+      writeGitHubCache(username, user, repos);
+    }
 
     return {
       user,
       repos,
       fetchedAt,
       fromCache: false,
+      reposFailed,
       ...(staleWarning ? { staleWarning } : {}),
     };
   } catch (err) {
@@ -1639,13 +1683,7 @@ async function initGitHub() {
     : [];
   if (profiles.length === 0) return;
 
-  const esc = (str) =>
-    String(str ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
+  const esc = escapeHtml;
 
   const formatShortDate = (isoDate) => {
     if (!isoDate) return '—';
@@ -1705,7 +1743,7 @@ async function initGitHub() {
 
       const renderProfileCard = (payload) => {
         lastPayload = payload;
-        const { user, repos, fetchedAt, staleWarning } = payload;
+        const { user, repos, fetchedAt, staleWarning, reposFailed } = payload;
         const summary = computeGitHubSummary(user, repos);
         const cleanBio = cleanGitHubMarkdown(user.bio);
         const memberSince = formatMonthYear(user.created_at);
@@ -1777,14 +1815,23 @@ async function initGitHub() {
                 }
               </div>
             `
-            : `
-              <div class="github-empty-repos">
-                <p class="github-empty-title">No public repositories published yet</p>
-                <p class="github-empty-desc">
-                  Newly created or updated public repositories on <strong>@${esc(user.login || profile.username)}</strong> will appear here automatically after refresh.
-                </p>
-              </div>
-            `;
+            : reposFailed
+              ? `
+                <div class="github-empty-repos">
+                  <p class="github-empty-title">Unable to load repositories right now</p>
+                  <p class="github-empty-desc">
+                    The GitHub repository list for <strong>@${esc(user.login || profile.username)}</strong> could not be loaded. Click <strong>Refresh</strong> or open the GitHub profile directly.
+                  </p>
+                </div>
+              `
+              : `
+                <div class="github-empty-repos">
+                  <p class="github-empty-title">No public repositories published yet</p>
+                  <p class="github-empty-desc">
+                    Newly created or updated public repositories on <strong>@${esc(user.login || profile.username)}</strong> will appear here automatically after refresh.
+                  </p>
+                </div>
+              `;
 
         const updatedTime = new Date(fetchedAt).toLocaleTimeString(undefined, {
           hour: 'numeric',
@@ -1800,7 +1847,7 @@ async function initGitHub() {
             <div class="github-user-info">
               ${
                 avatarUrl
-                  ? `<img src="${esc(avatarUrl)}" alt="GitHub avatar for ${esc(user.login || profile.username)}" class="github-avatar" loading="lazy" referrerpolicy="no-referrer" />`
+                  ? `<img src="${esc(avatarUrl)}" alt="GitHub avatar for ${esc(user.login || profile.username)}" class="github-avatar" width="60" height="60" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
                   : ''
               }
               <div class="github-user-meta">
@@ -1942,16 +1989,29 @@ async function initGitHub() {
     .filter(Boolean);
 
   // Initial load for both accounts independently in parallel
+  let lastAutoRefreshAt = Date.now();
   await Promise.all(controllers.map((ctrl) => ctrl.loadProfile(false, true)));
+
+  const triggerAutoRefresh = () => {
+    lastAutoRefreshAt = Date.now();
+    controllers.forEach((ctrl) => {
+      void ctrl.loadProfile(true, false);
+    });
+  };
 
   // Automatic 5-minute refresh while the portfolio is open and visible
   window.setInterval(() => {
     if (document.visibilityState === 'visible') {
-      controllers.forEach((ctrl) => {
-        void ctrl.loadProfile(true, false);
-      });
+      triggerAutoRefresh();
     }
   }, GITHUB_AUTO_REFRESH_MS);
+
+  // Refresh immediately if returning to the tab after 5+ minutes away
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastAutoRefreshAt >= GITHUB_AUTO_REFRESH_MS) {
+      triggerAutoRefresh();
+    }
+  });
 }
 
 /* --------------------------------------------------------------------------
