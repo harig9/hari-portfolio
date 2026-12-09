@@ -16,7 +16,6 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-const DEFAULT_PUBLIC_SITE_URL = 'https://hari-portfolio.vercel.app';
 const SAFE_HOST_HEADER_RE = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/i;
 
 function escapeXml(value: string): string {
@@ -70,7 +69,7 @@ function resolvePublicBaseUrl(req: express.Request): string {
     }
   }
 
-  return DEFAULT_PUBLIC_SITE_URL;
+  return '';
 }
 
 function assetExists(fileName: string): boolean {
@@ -93,15 +92,26 @@ async function startServer() {
 
   app.get('/robots.txt', (req, res) => {
     const baseUrl = resolvePublicBaseUrl(req);
-    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${baseUrl}/sitemap.xml\n`);
+    const sitemapLine = baseUrl ? `\nSitemap: ${baseUrl}/sitemap.xml\n` : '';
+    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\n${sitemapLine}`);
   });
 
   app.get('/sitemap.xml', (req, res) => {
-    const baseUrl = escapeXml(resolvePublicBaseUrl(req));
+    const rawBaseUrl = resolvePublicBaseUrl(req);
+    if (!rawBaseUrl) {
+      res
+        .type('application/xml')
+        .send(
+          '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>\n'
+        );
+      return;
+    }
+    const baseUrl = escapeXml(rawBaseUrl);
+    const lastMod = new Date().toISOString().slice(0, 10);
     res
       .type('application/xml')
       .send(
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}/</loc>\n    <lastmod>2026-12-07</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}/</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`
       );
   });
 

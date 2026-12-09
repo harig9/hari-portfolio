@@ -83,7 +83,7 @@ const APPROVED_TARGETS: Record<ApprovedProjectId, ApprovedProjectTarget> = {
   },
 };
 
-const FETCH_TIMEOUT_MS = 6500;
+const FETCH_TIMEOUT_MS = 5000;
 const MAX_METADATA_BYTES = 65536;
 const SOFT_CACHE_MS = 15_000;
 const FORCE_COOLDOWN_MS = 4_000;

@@ -8,8 +8,6 @@ const ROOT_DIR =
     ? import.meta.dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
-const DEFAULT_SITE_URL = 'https://hari-portfolio.vercel.app';
-
 function normalizeHttpUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -17,7 +15,7 @@ function normalizeHttpUrl(raw: string): string {
   try {
     const parsed = new URL(withProtocol);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.toString().replace(/\/+$/, '');
+      return parsed.origin;
     }
   } catch {
     // Ignore invalid URL values
@@ -25,13 +23,21 @@ function normalizeHttpUrl(raw: string): string {
   return '';
 }
 
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
 function resolveSiteUrl(): string {
-  const configured =
+  return (
     normalizeHttpUrl(process.env.APP_URL || '') ||
     normalizeHttpUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL || '') ||
-    normalizeHttpUrl(process.env.VERCEL_URL || '');
-
-  return configured || DEFAULT_SITE_URL;
+    normalizeHttpUrl(process.env.VERCEL_URL || '')
+  );
 }
 
 export default defineConfig(() => {
@@ -59,17 +65,36 @@ export default defineConfig(() => {
             fs.rmSync(assetsReadme, { force: true });
           }
 
-          // Sync deployment URL in dist/index.html, dist/robots.txt, and dist/sitemap.xml
-          for (const relPath of ['index.html', 'robots.txt', 'sitemap.xml']) {
-            const target = path.join(distDir, relPath);
-            if (fs.existsSync(target)) {
-              const content = fs.readFileSync(target, 'utf8');
-              const updated = content.replaceAll(DEFAULT_SITE_URL, siteUrl);
-              if (updated !== content) {
-                fs.writeFileSync(target, updated, 'utf8');
-              }
-            }
+          if (!siteUrl) {
+            return;
           }
+
+          const htmlPath = path.join(distDir, 'index.html');
+          if (fs.existsSync(htmlPath)) {
+            let html = fs.readFileSync(htmlPath, 'utf8');
+            html = html
+              .replace(
+                '<meta property="og:type" content="website" />',
+                `<link rel="canonical" href="${escapeXml(siteUrl)}/" />\n    <meta property="og:type" content="website" />\n    <meta property="og:url" content="${escapeXml(siteUrl)}/" />`
+              )
+              .replaceAll('content="/assets/profile.jpg"', `content="${escapeXml(siteUrl)}/assets/profile.jpg"`);
+            fs.writeFileSync(htmlPath, html, 'utf8');
+          }
+
+          const robotsPath = path.join(distDir, 'robots.txt');
+          fs.writeFileSync(
+            robotsPath,
+            `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+            'utf8'
+          );
+
+          const sitemapPath = path.join(distDir, 'sitemap.xml');
+          const lastMod = new Date().toISOString().slice(0, 10);
+          fs.writeFileSync(
+            sitemapPath,
+            `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${escapeXml(siteUrl)}/</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`,
+            'utf8'
+          );
         },
       },
     ],

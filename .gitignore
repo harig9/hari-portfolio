@@ -1,8 +1,21 @@
+# Dependencies
 node_modules/
+
+# Build & deployment outputs
 build/
 dist/
 coverage/
-.DS_Store
-*.log
+.vercel/
+*.tsbuildinfo
+
+# Environment & local secrets
 .env*
 !.env.example
+
+# Workspace, temporary & OS files
+.aistudio/
+public/assets/aistudio/
+.DS_Store
+Thumbs.db
+*.log
+*.local

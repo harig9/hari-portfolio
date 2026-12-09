@@ -723,9 +723,10 @@ html:not(.dark) .social-brand--github svg {
   white-space: nowrap;
   box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.45);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   z-index: 50;
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition: opacity 150ms ease, transform 150ms ease, visibility 150ms ease;
 }
 
 html:not(.dark) .has-tooltip::after {
@@ -736,6 +737,7 @@ html:not(.dark) .has-tooltip::after {
 .has-tooltip:hover::after,
 .has-tooltip:focus-visible::after {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
 
@@ -2952,8 +2954,7 @@ html:not(.dark) .form-alert.warning {
     right: 1.1875rem;
     bottom: 4.85rem;
   }
-  .floating-whatsapp.has-tooltip::after,
-  .back-to-top.has-tooltip::after {
+  .has-tooltip::after {
     display: none;
   }
 }

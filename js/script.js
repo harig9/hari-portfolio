@@ -2470,10 +2470,35 @@ function initContactForm() {
   });
 }
 
+function initDynamicCanonicalMetadata() {
+  try {
+    const { protocol, hostname, origin, pathname } = window.location;
+    if (protocol !== 'https:' && protocol !== 'http:') return;
+    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '0.0.0.0') return;
+    const canonicalUrl = `${origin}${pathname}`;
+
+    if (!document.querySelector('link[rel="canonical"]')) {
+      const link = document.createElement('link');
+      link.rel = 'canonical';
+      link.href = canonicalUrl;
+      document.head.appendChild(link);
+    }
+    if (!document.querySelector('meta[property="og:url"]')) {
+      const meta = document.createElement('meta');
+      meta.setAttribute('property', 'og:url');
+      meta.content = canonicalUrl;
+      document.head.appendChild(meta);
+    }
+  } catch {
+    // Ignore restricted location access
+  }
+}
+
 /* --------------------------------------------------------------------------
    Boot
    -------------------------------------------------------------------------- */
 document.addEventListener('DOMContentLoaded', () => {
+  initDynamicCanonicalMetadata();
   initTheme();
   initNavigation();
   initTypingAnimation();

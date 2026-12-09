@@ -73,7 +73,7 @@ interface ProjectRuntimeState {
 const CACHE_STORAGE_KEY = 'portfolio-projects-sync-v1';
 const AUTO_REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const FOCUS_REFRESH_COOLDOWN_MS = 20 * 1000; // Prevent burst requests on rapid tab switching
-const CLIENT_FETCH_TIMEOUT_MS = 9000;
+const CLIENT_FETCH_TIMEOUT_MS = 15000;
 
 function esc(value: unknown): string {
   return String(value ?? '')

@@ -43,7 +43,7 @@ Validated host headers against a strict hostname regex (`^[a-z0-9](?:[a-z0-9-]{0
 |---|---|---|
 | 1 | Request arrives at `GET /sitemap.xml` with crafted `X-Forwarded-Host` and `X-Forwarded-Proto` headers | Calls `resolvePublicBaseUrl(req)` |
 | 2 | `SAFE_HOST_HEADER_RE.test(host)` evaluates `false` and `proto` fails the `http`/`https` check | Untrusted headers are discarded immediately |
-| 3 | Falls back to canonical `https://hari-portfolio.vercel.app` and runs `escapeXml()` | **Blocked Safely** (`<loc>https://hari-portfolio.vercel.app/</loc>`, zero injected markup) |
+| 3 | Falls back to configured `APP_URL` (or omits `<url>` cleanly if unset) and runs `escapeXml()` | **Blocked Safely** (zero injected markup, never invents an unverified domain) |
 
 #### Conclusion
 **Fix Verified** — Crafted `Host`, `X-Forwarded-Host`, and `X-Forwarded-Proto` headers can no longer poison or inject markup into `/sitemap.xml` or `/robots.txt`.
