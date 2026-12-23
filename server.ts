@@ -115,15 +115,45 @@ async function startServer() {
       );
   });
 
+  const staticAssetOptions = {
+    fallthrough: true,
+    acceptRanges: true,
+    maxAge: isProduction ? '1d' : '1h',
+    setHeaders(res: express.Response, filePath: string) {
+      const ext = path.extname(filePath).toLowerCase();
+      if (ext === '.pdf') {
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Cache-Control', isProduction ? 'public, max-age=86400' : 'public, max-age=3600');
+      } else if (ext === '.webp') {
+        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('Cache-Control', isProduction ? 'public, max-age=86400' : 'public, max-age=3600');
+      } else if (ext === '.png') {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', isProduction ? 'public, max-age=86400' : 'public, max-age=3600');
+      }
+    },
+  };
+
   // Serve static files placed in public/assets/ and root assets/ at /assets/*
   const publicAssetsDir = path.join(__dirname, 'public', 'assets');
   if (fs.existsSync(publicAssetsDir)) {
-    app.use('/assets', express.static(publicAssetsDir));
+    app.use('/assets', express.static(publicAssetsDir, staticAssetOptions));
   }
   const rootAssetsDir = path.join(__dirname, 'assets');
   if (fs.existsSync(rootAssetsDir)) {
-    app.use('/assets', express.static(rootAssetsDir));
+    app.use('/assets', express.static(rootAssetsDir, staticAssetOptions));
   }
+  const distAssetsDir = path.join(__dirname, 'dist', 'assets');
+  if (isProduction && fs.existsSync(distAssetsDir)) {
+    app.use('/assets', express.static(distAssetsDir, staticAssetOptions));
+  }
+
+  // Never serve SPA HTML fallback for missing static assets (prevents corrupt PDF/image downloads)
+  app.use('/assets', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).type('text/plain').send('Asset not found.');
+  });
 
   // Check whether portfolio photo and certificate files exist without triggering browser 404 console errors
   app.get('/api/assets-status', (_req, res) => {
@@ -132,9 +162,24 @@ async function startServer() {
       certificates: {
         'edu-tantr-fswd': assetExists('full-stack-certificate.pdf'),
         'simplilearn-java-oops': assetExists('java-certificate.pdf'),
+        'reliance-python-programming': assetExists('certificates/python-programming-reliance-foundation.pdf'),
+        'outskill-ai-orchestrator': assetExists('certificates/ai-orchestrator-workshop-outskill.pdf'),
+        'lfv-application-screening': assetExists('certificates/application-screening-light-for-volunteer.webp'),
+        'iitg-product-matters-6': assetExists('certificates/product-matters-6-ecell-iit-guwahati.pdf'),
+        'brainic-career-guidance': assetExists('certificates/career-guidance-webinar-brainic-academy.pdf'),
       },
       certificateImages: {
         'simplilearn-java-oops': assetExists('java-certificate.png'),
+        'lfv-application-screening': assetExists('certificates/application-screening-light-for-volunteer.webp'),
+      },
+      certificateThumbnails: {
+        'edu-tantr-fswd': assetExists('certificates/thumbnails/full-stack-certificate.webp'),
+        'simplilearn-java-oops': assetExists('java-certificate.png'),
+        'reliance-python-programming': assetExists('certificates/thumbnails/python-programming-reliance-foundation.webp'),
+        'outskill-ai-orchestrator': assetExists('certificates/thumbnails/ai-orchestrator-workshop-outskill.webp'),
+        'lfv-application-screening': assetExists('certificates/application-screening-light-for-volunteer.webp'),
+        'iitg-product-matters-6': assetExists('certificates/thumbnails/product-matters-6-ecell-iit-guwahati.webp'),
+        'brainic-career-guidance': assetExists('certificates/thumbnails/career-guidance-webinar-brainic-academy.webp'),
       },
       resumeUrl: process.env.VITE_RESUME_URL?.trim() || '',
     });

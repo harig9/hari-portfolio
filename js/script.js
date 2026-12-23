@@ -1,6 +1,16 @@
 // Guruvu Galla Hari — Portfolio Interactive Controller (Vanilla ES6+ JavaScript)
 import { initLearningJourney } from '../src/learningJourney.ts';
 import { initProjectsSync } from '../src/projectsSync.ts';
+import {
+  CERTIFICATES,
+  CERTIFICATES_MAP,
+  CERTIFICATE_FILTERS,
+  fetchValidatedCertificateBlob,
+  safeDownloadCertificate,
+  validateBinarySignature,
+  isLikelyHtmlResponse,
+  validateCertificateResponse,
+} from './certificates.js';
 
 let pdfjsLoaderPromise = null;
 
@@ -61,34 +71,13 @@ const PORTFOLIO_CONFIG = {
   // Public resume URL used directly when VITE_RESUME_URL is not overridden in the environment
   resumeUrl: 'https://drive.google.com/file/d/1fkflY9KBlTm7MKV8RIVVqAjuKJn2Kfg3/view',
   typingTitles: [
+    'AI Developer Intern',
     'Full Stack Developer',
     'Aspiring Data Analyst',
     'BCA Honours Student',
-    'Web Developer',
-    'Data Analytics Enthusiast',
+    'Python Developer (Learning)',
   ],
-  certificates: {
-    'edu-tantr-fswd': {
-      id: 'edu-tantr-fswd',
-      title: 'Full Stack Web Development Internship',
-      organization: 'EDU TANTR',
-      dateValue: 'July 2025 – October 2025',
-      codeValue: null,
-      filePath: '/assets/full-stack-certificate.pdf',
-      fileName: 'full-stack-certificate.pdf',
-    },
-    'simplilearn-java-oops': {
-      id: 'simplilearn-java-oops',
-      title: 'OOPs in Java',
-      organization: 'Simplilearn SkillUp',
-      dateValue: '26 May 2025',
-      codeValue: '8391445',
-      previewMode: 'image',
-      imagePath: '/assets/java-certificate.png',
-      filePath: '/assets/java-certificate.pdf',
-      fileName: 'java-certificate.pdf',
-    },
-  },
+  certificates: CERTIFICATES_MAP,
 };
 
 function resolveConfiguredResumeUrl() {
@@ -106,13 +95,13 @@ function resolveConfiguredResumeUrl() {
 
 let assetState = {
   photo: true,
-  certificates: {
-    'edu-tantr-fswd': true,
-    'simplilearn-java-oops': true,
-  },
-  certificateImages: {
-    'simplilearn-java-oops': true,
-  },
+  certificates: Object.fromEntries(CERTIFICATES.map((c) => [c.id, true])),
+  certificateImages: Object.fromEntries(
+    CERTIFICATES.filter((c) => c.previewMode === 'image').map((c) => [c.id, true])
+  ),
+  certificateThumbnails: Object.fromEntries(
+    CERTIFICATES.filter((c) => Boolean(c.thumbnailPath)).map((c) => [c.id, true])
+  ),
   resumeUrl: resolveConfiguredResumeUrl(),
 };
 
@@ -232,7 +221,7 @@ function initNavigation() {
     'about',
     'skills',
     'education',
-    'internship',
+    'experience',
     'projects',
     'learning-journey',
     'certifications',
@@ -348,7 +337,7 @@ const REVEAL_CARD_SELECTOR = [
   '.summary-box',
   '.skill-card',
   '.timeline-item',
-  '.internship-card',
+  '.experience-card',
   '.project-shell',
   '.lj-kpi-card',
   '.lj-bento-wide',
@@ -495,28 +484,8 @@ async function initAssetsAndResume() {
   wireResumeActions();
   renderProfilePhotos();
 
-  // Bind image-based certificate previews immediately
-  void renderCertificatePreviews({ includeImages: true, includePdf: false });
-
-  // Defer loading pdfjs-dist and rendering PDF canvases until #certifications approaches the viewport
-  const certsSection = document.getElementById('certifications');
-  if (certsSection && 'IntersectionObserver' in window) {
-    let triggered = false;
-    const certObserver = new IntersectionObserver(
-      (entries, observer) => {
-        if (triggered) return;
-        if (entries.some((entry) => entry.isIntersecting || entry.intersectionRatio > 0)) {
-          triggered = true;
-          observer.disconnect();
-          void renderCertificatePreviews({ includeImages: false, includePdf: true });
-        }
-      },
-      { rootMargin: '320px 0px' }
-    );
-    certObserver.observe(certsSection);
-  } else {
-    void renderCertificatePreviews({ includeImages: false, includePdf: true });
-  }
+  // Build and initialize the interactive 8-certificate dashboard with lazy previews
+  initCertificatesDashboard();
 }
 
 function createProfilePhotoNode({ variant = 'hero', floating = false, loading = 'lazy', priority = 'auto' }) {
@@ -547,7 +516,7 @@ function createProfilePhotoNode({ variant = 'hero', floating = false, loading = 
   const img = frameWrap.querySelector('img.profile-img');
   if (img) {
     img.src = PORTFOLIO_CONFIG.photoPath;
-    img.alt = `${PORTFOLIO_CONFIG.fullName} — Full Stack Developer and Aspiring Data Analyst`;
+    img.alt = `${PORTFOLIO_CONFIG.fullName} — AI Developer Intern, Full Stack Developer, and Aspiring Data Analyst`;
     img.loading = loading === 'eager' ? 'eager' : 'lazy';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
@@ -613,13 +582,17 @@ async function getCachedPdfDocument(cert) {
     throw new Error('Certificate PDF path is missing.');
   }
   if (!pdfDocPromiseCache.has(cert.id)) {
-    const url = encodeURI(cert.filePath);
-    const promise = loadPdfJs()
-      .then((pdfjsLib) => pdfjsLib.getDocument({ url }).promise)
-      .catch((err) => {
-        pdfDocPromiseCache.delete(cert.id);
-        throw err;
-      });
+    const promise = (async () => {
+      const [{ blob }, pdfjsLib] = await Promise.all([
+        fetchValidatedCertificateBlob(cert),
+        loadPdfJs(),
+      ]);
+      const data = new Uint8Array(await blob.arrayBuffer());
+      return pdfjsLib.getDocument({ data }).promise;
+    })().catch((err) => {
+      pdfDocPromiseCache.delete(cert.id);
+      throw err;
+    });
     pdfDocPromiseCache.set(cert.id, promise);
   }
   return pdfDocPromiseCache.get(cert.id);
@@ -662,126 +635,410 @@ async function renderPdfPageOnCanvas(
   }).promise;
 }
 
-async function renderCertificatePreviews({ includeImages = true, includePdf = true } = {}) {
-  const certs = Object.values(PORTFOLIO_CONFIG.certificates);
+function sortCertificatesLatestFirst(list) {
+  return [...list].sort((a, b) => {
+    const aTime = a.sortDate ? Date.parse(a.sortDate) : -Infinity;
+    const bTime = b.sortDate ? Date.parse(b.sortDate) : -Infinity;
+    if (aTime !== bTime) return bTime - aTime;
+    return Number(a.number) - Number(b.number);
+  });
+}
 
-  await Promise.all(
-    certs.map(async (cert) => {
-      const previewContainer = document.querySelector(`[data-cert-preview="${cert.id}"]`);
-      if (!previewContainer) return;
+function renderSingleCertPreview(cert, previewContainer) {
+  if (!cert || !previewContainer) return;
 
-      if (cert.previewMode === 'image' && cert.imagePath) {
-        if (!includeImages || previewContainer.dataset.imageBound === 'true') return;
+  const thumbPath = cert.thumbnailPath || cert.imagePath;
+  if (thumbPath) {
+    if (previewContainer.dataset.imageBound === 'true') return;
 
-        let cardImg = previewContainer.querySelector('img.cert-card-img');
-        if (!cardImg) {
-          cardImg = document.createElement('img');
-          cardImg.src = encodeURI(cert.imagePath);
-          cardImg.alt = `${cert.organization} ${cert.title} Certificate — ${PORTFOLIO_CONFIG.fullName}`;
-          cardImg.className = 'cert-card-img';
-          cardImg.loading = 'lazy';
-          cardImg.decoding = 'async';
-          previewContainer.innerHTML = '';
-          previewContainer.appendChild(cardImg);
-        }
+    const cardImg = document.createElement('img');
+    const encodedThumb = encodeURI(thumbPath);
+    let retried = false;
 
-        previewContainer.classList.add('has-image');
-        previewContainer.setAttribute('role', 'button');
-        previewContainer.setAttribute('tabindex', '0');
-        previewContainer.setAttribute('aria-label', `Open large preview for ${cert.title} certificate`);
+    cardImg.src = encodedThumb;
+    cardImg.alt = `${cert.organization} — ${cert.title} (${cert.type})`;
+    cardImg.className = 'cert-card-img';
+    cardImg.loading = 'eager';
+    cardImg.decoding = 'auto';
 
-        cardImg.addEventListener('load', () => {
-          assetState.certificateImages[cert.id] = true;
-        });
+    previewContainer.innerHTML = '';
+    previewContainer.appendChild(cardImg);
+    previewContainer.classList.add('has-image');
+    previewContainer.setAttribute('role', 'button');
+    previewContainer.setAttribute('tabindex', '0');
+    previewContainer.setAttribute('aria-label', `Open full-screen preview for ${cert.title}`);
 
-        cardImg.addEventListener('error', () => {
-          assetState.certificateImages[cert.id] = false;
-          previewContainer.classList.remove('has-image');
-          previewContainer.innerHTML = `
-            <div class="cert-placeholder">
-              <div class="cert-placeholder-icon" aria-hidden="true">IMG</div>
-              <p style="font-weight: 600; font-size: 0.88rem;">${escapeHtml(cert.fileName)}</p>
-              <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
-                Preview image unavailable. Use Download PDF below.
-              </p>
-            </div>
-          `;
-        });
+    cardImg.addEventListener('load', () => {
+      assetState.certificateThumbnails[cert.id] = true;
+      if (cert.previewMode === 'image') {
+        assetState.certificateImages[cert.id] = true;
+      }
+    });
 
-        const openPreview = () => window.__openCertificateViewer?.(cert.id);
-        previewContainer.addEventListener('click', openPreview);
-        previewContainer.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            openPreview();
-          }
-        });
-
-        previewContainer.dataset.imageBound = 'true';
+    cardImg.addEventListener('error', () => {
+      if (!retried) {
+        retried = true;
+        window.setTimeout(() => {
+          const sep = encodedThumb.includes('?') ? '&' : '?';
+          cardImg.src = `${encodedThumb}${sep}retry=1`;
+        }, 450);
         return;
       }
-
-      if (!includePdf || previewContainer.dataset.pdfRendered === 'true') return;
-      if (!assetState.certificates[cert.id]) return;
-
+      assetState.certificateThumbnails[cert.id] = false;
+      if (cert.previewMode === 'image') {
+        assetState.certificateImages[cert.id] = false;
+      }
+      previewContainer.classList.remove('has-image');
       previewContainer.innerHTML = `
-        <div class="cert-loading">
-          <span class="btn-spinner cert-spinner" aria-hidden="true"></span>
-          <p style="font-size: 0.82rem; color: var(--text-muted);">Rendering PDF preview…</p>
+        <div class="cert-placeholder">
+          <div class="cert-placeholder-icon" aria-hidden="true">${cert.fileKind === 'pdf' ? 'PDF' : 'IMG'}</div>
+          <p style="font-weight: 600; font-size: 0.85rem;">${escapeHtml(cert.fileName)}</p>
+          <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.25rem;">
+            Preview thumbnail unavailable. Click View Certificate below.
+          </p>
         </div>
       `;
+    });
 
-      try {
-        const pdfDoc = await getCachedPdfDocument(cert);
-        const firstPage = await pdfDoc.getPage(1);
-        const unscaled = firstPage.getViewport({ scale: 1 });
-        const containerWidth = Math.max(260, (previewContainer.clientWidth || 440) - 28);
-        const previewScale = Math.min(1.15, containerWidth / unscaled.width);
-
-        const stack = document.createElement('div');
-        stack.className = 'cert-canvas-stack';
-
-        const badge = document.createElement('span');
-        badge.className = 'cert-page-badge mono-tabular';
-        badge.textContent = `${pdfDoc.numPages} ${pdfDoc.numPages === 1 ? 'Page' : 'Pages'}`;
-
-        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
-          const canvas = document.createElement('canvas');
-          canvas.className = 'cert-card-canvas';
-          canvas.setAttribute('aria-label', `${cert.title} — Page ${pageNum} of ${pdfDoc.numPages}`);
-          await renderPdfPageOnCanvas(pdfDoc, pageNum, canvas, previewScale, null, true);
-          stack.appendChild(canvas);
-        }
-
-        previewContainer.innerHTML = '';
-        previewContainer.classList.add('has-canvas');
-        previewContainer.setAttribute('role', 'button');
-        previewContainer.setAttribute('tabindex', '0');
-        previewContainer.setAttribute('aria-label', `Open full-screen preview for ${cert.title}`);
-        previewContainer.append(badge, stack);
-        previewContainer.dataset.pdfRendered = 'true';
-
-        const openPreview = () => window.__openCertificateViewer?.(cert.id);
-        previewContainer.addEventListener('click', openPreview);
-        previewContainer.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            openPreview();
-          }
-        });
-      } catch (err) {
-        previewContainer.innerHTML = `
-          <div class="cert-placeholder">
-            <div class="cert-placeholder-icon" aria-hidden="true">PDF</div>
-            <p style="font-weight: 600; font-size: 0.88rem;">${escapeHtml(cert.fileName)}</p>
-            <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
-              ${err?.message ? 'Inline preview unavailable. ' : ''}Use View Certificate or Download below.
-            </p>
-          </div>
-        `;
+    const openPreview = () => window.__openCertificateViewer?.(cert.id);
+    previewContainer.addEventListener('click', openPreview);
+    previewContainer.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPreview();
       }
-    })
-  );
+    });
+    previewContainer.dataset.imageBound = 'true';
+    return;
+  }
+
+  previewContainer.innerHTML = `
+    <div class="cert-placeholder">
+      <div class="cert-placeholder-icon" aria-hidden="true">${cert.fileKind === 'pdf' ? 'PDF' : 'IMG'}</div>
+      <p style="font-weight: 600; font-size: 0.85rem;">${escapeHtml(cert.fileName)}</p>
+      <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.25rem;">
+        Use View Certificate or Download below.
+      </p>
+    </div>
+  `;
+}
+
+function initCertificatesDashboard() {
+  const mount = document.getElementById('certifications-app');
+  if (!mount) return;
+
+  const sortedAll = sortCertificatesLatestFirst(CERTIFICATES);
+  const kickerEl = document.querySelector('[data-certs-kicker]');
+  if (kickerEl) {
+    kickerEl.textContent = `Verified Credentials · ${String(sortedAll.length).padStart(2, '0')} Certificates`;
+  }
+  let activeCategory = 'All Certificates';
+  let searchQuery = '';
+  let previewObserver = null;
+
+  const getCategoryCount = (cat) => {
+    if (cat === 'All Certificates') return sortedAll.length;
+    return sortedAll.filter((c) => c.categories.includes(cat)).length;
+  };
+
+  const getFilteredCertificates = () => {
+    const q = searchQuery.trim().toLowerCase();
+    return sortedAll.filter((cert) => {
+      const matchesCat =
+        activeCategory === 'All Certificates' || cert.categories.includes(activeCategory);
+      if (!matchesCat) return false;
+      if (!q) return true;
+      const haystack = [
+        cert.title,
+        cert.organization,
+        cert.type,
+        cert.codeValue || '',
+        cert.dateValue || '',
+        ...cert.categories,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  };
+
+  const observeLazyPreviews = (scope) => {
+    if (previewObserver) {
+      previewObserver.disconnect();
+      previewObserver = null;
+    }
+
+    const containers = Array.from(scope.querySelectorAll('[data-cert-preview]'));
+    containers.forEach((container) => {
+      const id = container.getAttribute('data-cert-preview');
+      const cert = id ? CERTIFICATES_MAP[id] : null;
+      if (cert) {
+        renderSingleCertPreview(cert, container);
+      }
+    });
+  };
+
+  const renderCardHtml = (cert) => {
+    const primaryBadges = cert.categories
+      .map((cat) => `<span class="cert-cat-badge">${escapeHtml(cat)}</span>`)
+      .join('');
+    const dateLine = cert.dateValue
+      ? escapeHtml(cert.duration ? `${cert.dateValue} · ${cert.duration}` : cert.dateValue)
+      : '';
+    const dlLabel = cert.fileKind === 'webp' ? 'Download Image' : 'Download PDF';
+
+    const codeBlock = cert.codeValue
+      ? `
+        <div>
+          <dt>Certificate ID</dt>
+          <dd class="cert-id-row">
+            <span class="mono-tabular cert-id-code" title="${escapeHtml(cert.codeValue)}">${escapeHtml(cert.codeValue)}</span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-copy-inline"
+              data-cert-copy-id="${escapeHtml(cert.codeValue)}"
+              aria-label="Copy Certificate ID ${escapeHtml(cert.codeValue)}"
+            >
+              Copy
+            </button>
+          </dd>
+        </div>
+      `
+      : '';
+
+    const verifyBtn = cert.verifyUrl
+      ? `
+        <a
+          href="${escapeHtml(cert.verifyUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-secondary btn-sm cert-verify-btn"
+        >
+          Verify Credential
+        </a>
+      `
+      : '';
+
+    return `
+      <article class="glass-card cert-card" data-cert-card="${escapeHtml(cert.id)}" data-cert-categories="${escapeHtml(cert.categories.join('|'))}">
+        <div class="cert-preview" data-cert-preview="${escapeHtml(cert.id)}"></div>
+        <div class="cert-body">
+          <div>
+            <div class="cert-card-meta-top">
+              <span class="cert-type-badge">${escapeHtml(cert.type)}</span>
+              <span class="mono-tabular cert-num-badge">#${escapeHtml(cert.number)}</span>
+            </div>
+            <p class="cert-org-line">${escapeHtml(cert.organization)}</p>
+            <h3 class="cert-title">${escapeHtml(cert.title)}</h3>
+            <div class="cert-cat-badges">${primaryBadges}</div>
+            ${
+              dateLine || codeBlock
+                ? `
+                  <dl class="cert-meta-grid">
+                    ${
+                      dateLine
+                        ? `<div><dt>${cert.duration && cert.dateValue && !cert.dateValue.includes('–') ? 'Completed' : 'Date'}</dt><dd class="mono-tabular">${dateLine}</dd></div>`
+                        : ''
+                    }
+                    ${codeBlock}
+                  </dl>
+                `
+                : ''
+            }
+          </div>
+          <div class="cert-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-view-cert="${escapeHtml(cert.id)}">
+              View Certificate
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-download-cert="${escapeHtml(cert.id)}">
+              ${escapeHtml(dlLabel)}
+            </button>
+            ${verifyBtn}
+          </div>
+        </div>
+      </article>
+    `;
+  };
+
+  const renderGridOnly = () => {
+    const gridWrap = mount.querySelector('[data-certs-results]');
+    const countEl = mount.querySelector('[data-certs-showing-count]');
+    if (!gridWrap) return;
+
+    const filtered = getFilteredCertificates();
+    if (countEl) {
+      countEl.textContent = `Showing ${filtered.length} of ${sortedAll.length} certificates`;
+    }
+
+    if (filtered.length === 0) {
+      gridWrap.innerHTML = `
+        <div class="glass-card certs-empty-state" role="status">
+          <p class="certs-empty-title">No certificates match your filters</p>
+          <p class="certs-empty-desc">Try clearing the search query or switching back to All Certificates.</p>
+          <button type="button" class="btn btn-primary btn-sm" data-certs-reset>
+            Show All Certificates
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    gridWrap.innerHTML = `<div class="certs-grid">${filtered.map(renderCardHtml).join('')}</div>`;
+    observeLazyPreviews(gridWrap);
+    observeRevealTargets(gridWrap);
+  };
+
+  const syncFilterButtons = () => {
+    mount.querySelectorAll('[data-cert-filter]').forEach((btn) => {
+      const cat = btn.getAttribute('data-cert-filter');
+      const isActive = cat === activeCategory;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+  };
+
+  const renderShell = () => {
+    mount.innerHTML = `
+      <div class="certs-controls-panel">
+        <div class="certs-toolbar-top">
+          <div class="certs-summary">
+            <span class="certs-total-val mono-tabular">${sortedAll.length}</span>
+            <div>
+              <p class="certs-summary-title">Total Certificates &amp; Achievements</p>
+              <p class="certs-summary-sub" data-certs-showing-count>Showing ${sortedAll.length} of ${sortedAll.length} certificates · Sorted latest-first by verified dates</p>
+            </div>
+          </div>
+
+          <div class="certs-search-actions">
+            <div class="certs-search-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                type="search"
+                class="certs-search-input"
+                data-certs-search
+                placeholder="Search title, organization, or ID…"
+                aria-label="Search certificates by title, organization, or credential ID"
+                value="${escapeHtml(searchQuery)}"
+              />
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" data-certs-show-all>
+              Show All
+            </button>
+            <button type="button" class="btn btn-secondary btn-xs" data-certs-reset>
+              Reset Filters
+            </button>
+          </div>
+        </div>
+
+        <div class="certs-filter-bar" role="group" aria-label="Filter certificates by category">
+          ${CERTIFICATE_FILTERS.map((cat) => {
+            const count = getCategoryCount(cat);
+            const active = cat === activeCategory;
+            return `
+              <button
+                type="button"
+                class="certs-filter-btn${active ? ' is-active' : ''}"
+                data-cert-filter="${escapeHtml(cat)}"
+                aria-pressed="${String(active)}"
+              >
+                <span>${escapeHtml(cat)}</span>
+                <span class="certs-filter-count mono-tabular">(${count})</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div data-certs-results></div>
+    `;
+
+    const searchInput = mount.querySelector('[data-certs-search]');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value || '';
+        renderGridOnly();
+      });
+    }
+
+    renderGridOnly();
+  };
+
+  mount.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+
+    const filterBtn = target.closest('[data-cert-filter]');
+    if (filterBtn) {
+      activeCategory = filterBtn.getAttribute('data-cert-filter') || 'All Certificates';
+      syncFilterButtons();
+      renderGridOnly();
+      return;
+    }
+
+    if (target.closest('[data-certs-show-all]') || target.closest('[data-certs-reset]')) {
+      activeCategory = 'All Certificates';
+      searchQuery = '';
+      const searchInput = mount.querySelector('[data-certs-search]');
+      if (searchInput) searchInput.value = '';
+      syncFilterButtons();
+      renderGridOnly();
+      return;
+    }
+
+    const copyBtn = target.closest('[data-cert-copy-id]');
+    if (copyBtn) {
+      const value = copyBtn.getAttribute('data-cert-copy-id') || '';
+      if (!value) return;
+      const doneLabel = () => {
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = 'Copied!';
+        window.setTimeout(() => {
+          copyBtn.textContent = prev || 'Copy';
+        }, 1600);
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(value).then(doneLabel).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          doneLabel();
+        } catch {
+          // Ignore clipboard errors
+        }
+        document.body.removeChild(ta);
+      }
+      return;
+    }
+
+    const viewBtn = target.closest('[data-view-cert]');
+    if (viewBtn) {
+      const id = viewBtn.getAttribute('data-view-cert');
+      if (id) window.__openCertificateViewer?.(id);
+      return;
+    }
+
+    const dlBtn = target.closest('[data-download-cert]');
+    if (dlBtn) {
+      e.preventDefault();
+      const id = dlBtn.getAttribute('data-download-cert');
+      const cert = id ? CERTIFICATES_MAP[id] : null;
+      if (cert && window.__downloadCertificateSafely) {
+        void window.__downloadCertificateSafely(cert, dlBtn);
+      }
+    }
+  });
+
+  renderShell();
 }
 
 /* --------------------------------------------------------------------------
@@ -803,6 +1060,8 @@ function initModals() {
   const pageIndicator = document.getElementById('cert-page-indicator');
   const zoomOutBtn = document.getElementById('cert-zoom-out');
   const zoomInBtn = document.getElementById('cert-zoom-in');
+  const zoomResetBtn = document.getElementById('cert-zoom-reset');
+  const fitScreenBtn = document.getElementById('cert-fit-screen');
   const zoomLabel = document.getElementById('cert-zoom-label');
   const fullscreenBtn = document.getElementById('cert-fullscreen-btn');
 
@@ -811,6 +1070,7 @@ function initModals() {
   const noticeBody = document.getElementById('notice-modal-body');
   const noticeAction = document.getElementById('notice-modal-action');
   const noticeWhatsapp = document.getElementById('notice-modal-whatsapp');
+  const noticeOpenFile = document.getElementById('notice-modal-open-file');
 
   const MIN_ZOOM = 0.5;
   const MAX_ZOOM = 2.5;
@@ -830,10 +1090,13 @@ function initModals() {
     isFullscreenFallback: false,
   };
 
+  let fullscreenWanted = false;
+  let nativeFullscreenEntered = false;
+
   const syncFullscreenButton = () => {
     if (!fullscreenBtn) return;
     const isNativeFs = Boolean(document.fullscreenElement && pdfModalPanel && document.fullscreenElement === pdfModalPanel);
-    const isFs = isNativeFs || viewerState.isFullscreenFallback;
+    const isFs = fullscreenWanted || isNativeFs || viewerState.isFullscreenFallback;
     fullscreenBtn.setAttribute('aria-pressed', String(isFs));
     fullscreenBtn.textContent = isFs ? 'Exit Fullscreen' : 'Fullscreen';
     if (pdfModalPanel) {
@@ -842,7 +1105,12 @@ function initModals() {
   };
 
   const exitFullscreenIfActive = async () => {
+    fullscreenWanted = false;
+    nativeFullscreenEntered = false;
     viewerState.isFullscreenFallback = false;
+    if (pdfModalPanel) {
+      pdfModalPanel.classList.remove('is-fullscreen');
+    }
     if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
       try {
         await document.exitFullscreen();
@@ -857,23 +1125,36 @@ function initModals() {
     if (!pdfModalPanel) return;
     const isNativeFs = Boolean(document.fullscreenElement === pdfModalPanel);
 
-    if (isNativeFs || viewerState.isFullscreenFallback) {
+    if (fullscreenWanted || isNativeFs || viewerState.isFullscreenFallback) {
       await exitFullscreenIfActive();
       return;
     }
 
-    if (typeof pdfModalPanel.requestFullscreen === 'function') {
+    fullscreenWanted = true;
+    viewerState.isFullscreenFallback = true;
+    syncFullscreenButton();
+
+    if (typeof pdfModalPanel.requestFullscreen === 'function' && document.fullscreenEnabled) {
       try {
         await pdfModalPanel.requestFullscreen();
-        viewerState.isFullscreenFallback = false;
-        syncFullscreenButton();
-        return;
+        if (!fullscreenWanted || !pdfModal?.classList.contains('open')) {
+          viewerState.isFullscreenFallback = false;
+          pdfModalPanel.classList.remove('is-fullscreen');
+          if (document.fullscreenElement === pdfModalPanel) {
+            await document.exitFullscreen().catch(() => {});
+          }
+          syncFullscreenButton();
+          return;
+        }
+        if (document.fullscreenElement === pdfModalPanel) {
+          nativeFullscreenEntered = true;
+          viewerState.isFullscreenFallback = false;
+        }
       } catch {
-        // Fall through to CSS fullscreen fallback when iframe restricts Fullscreen API
+        // CSS .is-fullscreen fallback remains active when iframe restricts Fullscreen API
       }
     }
 
-    viewerState.isFullscreenFallback = true;
     syncFullscreenButton();
   };
 
@@ -881,7 +1162,21 @@ function initModals() {
     fullscreenBtn.addEventListener('click', toggleFullscreen);
   }
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) {
+    if (document.fullscreenElement === pdfModalPanel) {
+      if (!fullscreenWanted || !pdfModal?.classList.contains('open')) {
+        nativeFullscreenEntered = false;
+        viewerState.isFullscreenFallback = false;
+        pdfModalPanel?.classList.remove('is-fullscreen');
+        if (typeof document.exitFullscreen === 'function') {
+          void document.exitFullscreen().catch(() => {});
+        }
+        syncFullscreenButton();
+        return;
+      }
+      nativeFullscreenEntered = true;
+    } else if (nativeFullscreenEntered) {
+      nativeFullscreenEntered = false;
+      fullscreenWanted = false;
       viewerState.isFullscreenFallback = false;
     }
     syncFullscreenButton();
@@ -920,31 +1215,38 @@ function initModals() {
     }
   };
 
-  const showModalLoading = (message = 'Loading certificate…') => {
+  const showModalLoading = (message = 'Loading certificate…', asBanner = false) => {
     if (!pdfStatusWrap) return;
     pdfStatusWrap.hidden = false;
+    pdfStatusWrap.classList.toggle('is-banner', asBanner);
+    pdfStatusWrap.classList.remove('is-error');
     pdfStatusWrap.innerHTML = '';
     const spinner = document.createElement('span');
     spinner.className = 'btn-spinner cert-spinner';
     spinner.setAttribute('aria-hidden', 'true');
     const text = document.createElement('p');
-    text.style.fontSize = '0.9rem';
+    text.style.fontSize = asBanner ? '0.82rem' : '0.9rem';
     text.style.color = 'var(--text-secondary)';
     text.textContent = message;
     pdfStatusWrap.append(spinner, text);
   };
 
-  const showModalError = (cert, errorMessage) => {
+  const showModalError = (cert, errorMessage, asBanner = false) => {
     if (!pdfStatusWrap) return;
     pdfStatusWrap.hidden = false;
+    pdfStatusWrap.classList.toggle('is-banner', asBanner);
+    pdfStatusWrap.classList.add('is-error');
     pdfStatusWrap.innerHTML = '';
 
     const title = document.createElement('p');
     title.style.fontWeight = '600';
-    title.textContent = 'Unable to load certificate preview';
+    title.style.fontSize = asBanner ? '0.84rem' : '0.95rem';
+    title.textContent = asBanner
+      ? 'Showing high-resolution preview — original PDF could not be loaded right now'
+      : 'Unable to load certificate preview';
 
     const desc = document.createElement('p');
-    desc.style.fontSize = '0.85rem';
+    desc.style.fontSize = asBanner ? '0.78rem' : '0.85rem';
     desc.style.color = 'var(--text-secondary)';
     desc.textContent = errorMessage || `Could not load ${cert.fileName}.`;
 
@@ -952,12 +1254,12 @@ function initModals() {
     actions.style.display = 'flex';
     actions.style.flexWrap = 'wrap';
     actions.style.justifyContent = 'center';
-    actions.style.gap = '0.6rem';
+    actions.style.gap = '0.5rem';
 
     const retryBtn = document.createElement('button');
     retryBtn.type = 'button';
-    retryBtn.className = 'btn btn-primary btn-sm';
-    retryBtn.textContent = 'Retry';
+    retryBtn.className = 'btn btn-primary btn-xs';
+    retryBtn.textContent = 'Retry Full PDF';
     retryBtn.addEventListener('click', () => {
       pdfDocPromiseCache.delete(cert.id);
       openCertificateViewer(cert.id);
@@ -967,8 +1269,8 @@ function initModals() {
     newTabLink.href = encodeURI(cert.filePath);
     newTabLink.target = '_blank';
     newTabLink.rel = 'noopener noreferrer';
-    newTabLink.className = 'btn btn-secondary btn-sm';
-    newTabLink.textContent = 'Open in New Tab';
+    newTabLink.className = 'btn btn-secondary btn-xs';
+    newTabLink.textContent = 'Open Original File';
 
     actions.append(retryBtn, newTabLink);
     pdfStatusWrap.append(title, desc, actions);
@@ -977,6 +1279,7 @@ function initModals() {
   const hideModalStatus = () => {
     if (!pdfStatusWrap) return;
     pdfStatusWrap.hidden = true;
+    pdfStatusWrap.classList.remove('is-banner', 'is-error');
     pdfStatusWrap.innerHTML = '';
   };
 
@@ -1002,8 +1305,13 @@ function initModals() {
     setToolbarState();
   };
 
-  const renderModalImage = async (cert, openToken) => {
+  const renderModalImage = async (cert, openToken, overrideSrc = null, keepStatus = false) => {
     if (!pdfPagesWrap || !pdfStage) return;
+
+    const srcPath = overrideSrc || cert.imagePath || cert.thumbnailPath;
+    if (!srcPath) {
+      throw new Error(`No preview image available for ${cert.fileName}.`);
+    }
 
     const pageCard = document.createElement('div');
     pageCard.className = 'cert-modal-page-card is-active';
@@ -1015,14 +1323,14 @@ function initModals() {
 
     const caption = document.createElement('span');
     caption.className = 'cert-modal-page-caption mono-tabular';
-    caption.textContent = `${cert.organization} · Certificate ID: ${cert.codeValue}`;
+    caption.textContent = `${cert.organization}${cert.codeValue ? ` · Certificate ID: ${cert.codeValue}` : ` · ${cert.type}`}`;
 
     pageCard.append(img, caption);
 
     await new Promise((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error(`Could not load ${cert.imagePath}.`));
-      img.src = encodeURI(cert.imagePath);
+      img.onerror = () => reject(new Error(`Could not load ${srcPath}.`));
+      img.src = encodeURI(srcPath);
       if (img.complete && img.naturalWidth > 0) {
         resolve();
       }
@@ -1035,7 +1343,9 @@ function initModals() {
     viewerState.imageEl = img;
     viewerState.isRendering = false;
     applyImageZoomDimensions();
-    hideModalStatus();
+    if (!keepStatus) {
+      hideModalStatus();
+    }
   };
 
   const updateActivePageHighlight = () => {
@@ -1210,8 +1520,27 @@ function initModals() {
     } else if (e.key === '-') {
       e.preventDefault();
       applyZoomDelta(-ZOOM_STEP);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      resetZoom();
+    } else if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      void toggleFullscreen();
     }
   });
+
+  const resetZoom = () => {
+    const isImageMode = viewerState.mode === 'image';
+    const hasContent = isImageMode ? Boolean(viewerState.imageEl) : Boolean(viewerState.pdfDoc);
+    if (!hasContent || viewerState.isRendering) return;
+    viewerState.zoom = 1;
+    if (isImageMode) {
+      applyImageZoomDimensions();
+    } else {
+      renderModalPages();
+    }
+    if (pdfStage) pdfStage.scrollTop = 0;
+  };
 
   window.addEventListener(
     'resize',
@@ -1234,6 +1563,12 @@ function initModals() {
   }
   if (zoomInBtn) {
     zoomInBtn.addEventListener('click', () => applyZoomDelta(ZOOM_STEP));
+  }
+  if (zoomResetBtn) {
+    zoomResetBtn.addEventListener('click', resetZoom);
+  }
+  if (fitScreenBtn) {
+    fitScreenBtn.addEventListener('click', resetZoom);
   }
 
   if (pdfStage) {
@@ -1269,7 +1604,7 @@ function initModals() {
     );
   }
 
-  const openNotice = (title, messageText, showContactButtons = false) => {
+  const openNotice = (title, messageText, showContactButtons = false, openFileUrl = '') => {
     if (!noticeModal || !noticeTitle || !noticeBody) return;
     noticeTitle.textContent = title;
     noticeBody.textContent = messageText;
@@ -1279,25 +1614,41 @@ function initModals() {
     if (noticeWhatsapp) {
       noticeWhatsapp.style.display = showContactButtons ? 'inline-flex' : 'none';
     }
+    if (noticeOpenFile) {
+      if (openFileUrl && openFileUrl.startsWith('/assets/')) {
+        noticeOpenFile.href = openFileUrl;
+        noticeOpenFile.style.display = 'inline-flex';
+      } else {
+        noticeOpenFile.style.display = 'none';
+        noticeOpenFile.removeAttribute('href');
+      }
+    }
     document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');
     noticeModal.classList.add('open');
   };
 
-  const triggerDownload = (cert) => {
-    if (!assetState.certificates[cert.id]) {
-      openNotice(
-        cert.title,
-        `The original PDF file (${cert.fileName}) is temporarily unavailable. Please try again shortly.`
-      );
-      return;
+  const triggerDownload = async (cert, buttonEl = null) => {
+    const prevText = buttonEl ? buttonEl.textContent : '';
+    if (buttonEl) {
+      buttonEl.disabled = true;
+      buttonEl.textContent = 'Validating…';
     }
-    const link = document.createElement('a');
-    link.href = encodeURI(cert.filePath);
-    link.download = cert.fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      await safeDownloadCertificate(cert);
+    } catch (err) {
+      openNotice(
+        'Certificate Download Blocked',
+        err?.message || `Unable to verify and download ${cert.fileName}. Please try again later.`,
+        false,
+        cert.filePath ? encodeURI(cert.filePath) : ''
+      );
+    } finally {
+      if (buttonEl) {
+        buttonEl.disabled = false;
+        buttonEl.textContent = prevText || (cert.fileKind === 'webp' ? 'Download Image' : 'Download PDF');
+      }
+    }
   };
 
   const openCertificateViewer = async (certId) => {
@@ -1305,48 +1656,62 @@ function initModals() {
     if (!cert) return;
 
     const isImageMode = cert.previewMode === 'image' && Boolean(cert.imagePath);
-
-    if (!isImageMode && !assetState.certificates[cert.id]) {
-      openNotice(
-        cert.title,
-        `The original PDF file (${cert.fileName}) could not be verified right now. Please try again shortly.`
-      );
-      return;
-    }
+    const hasThumb = !isImageMode && Boolean(cert.thumbnailPath);
 
     if (!pdfModal || !pdfTitle || !pdfMeta || !pdfPagesWrap) return;
 
     viewerState.renderToken += 1;
     const openToken = viewerState.renderToken;
     viewerState.cert = cert;
-    viewerState.mode = isImageMode ? 'image' : 'pdf';
+    viewerState.mode = isImageMode ? 'image' : hasThumb ? 'image' : 'pdf';
     viewerState.pdfDoc = null;
     viewerState.imageEl = null;
     viewerState.imageBaseWidth = 0;
     viewerState.zoom = 1;
     viewerState.currentPage = 1;
-    viewerState.totalPages = 1;
+    viewerState.totalPages = cert.expectedPages || 1;
     viewerState.isRendering = true;
     viewerState.isFullscreenFallback = false;
     syncFullscreenButton();
 
     pdfTitle.textContent = cert.title;
-    pdfMeta.textContent = `${cert.organization} · ${cert.dateValue}${cert.codeValue ? ` · Certificate ID: ${cert.codeValue}` : ''}`;
+    const metaParts = [cert.organization];
+    if (cert.dateValue) metaParts.push(cert.dateValue);
+    if (cert.duration && (!cert.dateValue || !cert.dateValue.includes('–'))) metaParts.push(cert.duration);
+    if (cert.codeValue) metaParts.push(`ID: ${cert.codeValue}`);
+    metaParts.push(cert.type);
+    pdfMeta.textContent = metaParts.join(' · ');
 
     if (pdfNewTabLink) {
       pdfNewTabLink.href = encodeURI(cert.filePath);
     }
     if (pdfDownloadBtn) {
-      pdfDownloadBtn.onclick = () => triggerDownload(cert);
+      pdfDownloadBtn.textContent = cert.fileKind === 'webp' ? 'Download Image' : 'Download PDF';
+      pdfDownloadBtn.onclick = () => {
+        void triggerDownload(cert, pdfDownloadBtn);
+      };
     }
 
     pdfPagesWrap.innerHTML = '';
     setToolbarState();
-    showModalLoading(isImageMode ? 'Loading certificate image…' : 'Loading certificate PDF…');
     document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');
     pdfModal.classList.add('open');
     if (pdfStage) pdfStage.scrollTop = 0;
+
+    let thumbDisplayed = false;
+    if (hasThumb) {
+      showModalLoading('Loading full original PDF…', true);
+      try {
+        await renderModalImage(cert, openToken, cert.thumbnailPath, true);
+        if (openToken !== viewerState.renderToken) return;
+        thumbDisplayed = true;
+      } catch {
+        // Proceed directly to loading original PDF if thumbnail fails
+      }
+    } else {
+      showModalLoading(isImageMode ? 'Loading certificate image…' : 'Loading certificate PDF…', false);
+    }
 
     try {
       if (isImageMode) {
@@ -1355,6 +1720,8 @@ function initModals() {
         const pdfDoc = await getCachedPdfDocument(cert);
         if (openToken !== viewerState.renderToken) return;
 
+        viewerState.mode = 'pdf';
+        viewerState.imageEl = null;
         viewerState.pdfDoc = pdfDoc;
         viewerState.totalPages = pdfDoc.numPages;
         viewerState.currentPage = 1;
@@ -1364,13 +1731,21 @@ function initModals() {
     } catch (err) {
       if (openToken === viewerState.renderToken) {
         viewerState.isRendering = false;
-        setToolbarState();
-        showModalError(cert, err?.message || `Unable to load ${cert.fileName}.`);
+        if (thumbDisplayed && viewerState.imageEl) {
+          viewerState.mode = 'image';
+          setToolbarState();
+          showModalError(cert, err?.message || `Unable to load ${cert.fileName}.`, true);
+        } else {
+          setToolbarState();
+          showModalError(cert, err?.message || `Unable to load ${cert.fileName}.`, false);
+        }
       }
     }
   };
 
+  // Bind existing static triggers outside #certifications-app (e.g., Experience section EDU TANTR button)
   document.querySelectorAll('[data-view-cert]').forEach((btn) => {
+    if (btn.closest('#certifications-app')) return;
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-view-cert');
       if (id) openCertificateViewer(id);
@@ -1378,15 +1753,20 @@ function initModals() {
   });
 
   document.querySelectorAll('[data-download-cert]').forEach((btn) => {
+    if (btn.closest('#certifications-app')) return;
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       const id = btn.getAttribute('data-download-cert');
       const cert = id ? PORTFOLIO_CONFIG.certificates[id] : null;
-      if (cert) triggerDownload(cert);
+      if (cert) void triggerDownload(cert, btn);
     });
   });
 
   window.__openCertificateViewer = openCertificateViewer;
+  window.__downloadCertificateSafely = triggerDownload;
+  window.__validateCertificateResponse = validateCertificateResponse;
+  window.__validateBinarySignature = validateBinarySignature;
+  window.__isLikelyHtmlResponse = isLikelyHtmlResponse;
   window.__openPortfolioNotice = openNotice;
 }
 
