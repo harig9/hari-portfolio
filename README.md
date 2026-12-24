@@ -12,8 +12,8 @@
 
 [![Live Portfolio](https://img.shields.io/badge/Live_Portfolio-hari--portfolio--umber.vercel.app-0EA5E9?style=for-the-badge&logo=vercel&logoColor=white)](https://hari-portfolio-umber.vercel.app/)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-guruvu--galla--hari-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/guruvu-galla-hari/)
-[![GitHub Primary](https://img.shields.io/badge/GitHub-harig9-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/harig9)
-[![GitHub Secondary](https://img.shields.io/badge/GitHub-guruvugallahari9-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/guruvugallahari9)
+[![GitHub Primary](https://img.shields.io/badge/GitHub-guruvugallahari9-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/guruvugallahari9)
+[![GitHub Secondary](https://img.shields.io/badge/GitHub-harig9-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/harig9)
 [![Email](https://img.shields.io/badge/Email-g.hari9705%40gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:g.hari9705@gmail.com)
 
 <br />
@@ -24,38 +24,150 @@
 
 ---
 
-## Technology Stack
+## A. Personal Technical Skills
 
-The badges below reflect **only the verified technologies and tools actually used by this portfolio repository** (`package.json`, `frontend/`, `backend/`, `api/`, and deployment configs). Individual featured projects list their own stacks inside [Featured Projects](#featured-projects).
+Confirmed technical skills organized across **8 categories** (`41` total entries, **`40` unique skills** — *JavaScript* appears under both Frontend Development and Programming Languages). No proficiency percentages or unconfirmed tools are listed.
 
-### Frontend
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript_ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
-![PDF.js](https://img.shields.io/badge/pdfjs--dist-EC1C24?style=flat-square&logo=adobeacrobatreader&logoColor=white)
+### 01. Frontend Development
+<table>
+  <tr>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/html5.svg" width="48" height="48" alt="HTML5" /><br /><sub><strong>HTML5</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/css3.svg" width="48" height="48" alt="CSS3" /><br /><sub><strong>CSS3</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/javascript.svg" width="48" height="48" alt="JavaScript" /><br /><sub><strong>JavaScript</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/react.svg" width="48" height="48" alt="React.js" /><br /><sub><strong>React.js</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/tailwindcss.svg" width="48" height="48" alt="Tailwind CSS" /><br /><sub><strong>Tailwind CSS</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/bootstrap.svg" width="48" height="48" alt="Bootstrap" /><br /><sub><strong>Bootstrap</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/responsive-design.svg" width="48" height="48" alt="Responsive Web Design" /><br /><sub><strong>Responsive Web Design</strong></sub></td>
+  </tr>
+</table>
 
-### Backend & Serverless
-![Node.js](https://img.shields.io/badge/Node.js_v22+-339933?style=flat-square&logo=nodedotjs&logoColor=white)
-![Express.js](https://img.shields.io/badge/Express.js-000000?style=flat-square&logo=express&logoColor=white)
-![REST APIs](https://img.shields.io/badge/REST_APIs-0284C7?style=flat-square&logo=fastapi&logoColor=white)
-![dotenv](https://img.shields.io/badge/dotenv-ECD53F?style=flat-square&logo=dotenv&logoColor=black)
-![Vercel Serverless](https://img.shields.io/badge/Vercel_Serverless_Functions-000000?style=flat-square&logo=vercel&logoColor=white)
+### 02. Backend Development
+<table>
+  <tr>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/nodejs.svg" width="48" height="48" alt="Node.js" /><br /><sub><strong>Node.js</strong></sub></td>
+    <td align="center" width="120"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/express-dark.svg" /><img src="frontend/public/assets/icons/skills/express.svg" width="48" height="48" alt="Express.js" /></picture><br /><sub><strong>Express.js</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/rest-apis.svg" width="48" height="48" alt="REST APIs" /><br /><sub><strong>REST APIs</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/api-integration.svg" width="48" height="48" alt="API Integration" /><br /><sub><strong>API Integration</strong></sub></td>
+  </tr>
+</table>
 
-### Testing, Deployment & Developer Tools
-![Node Test Runner](https://img.shields.io/badge/node%3Atest_+_tsx-339933?style=flat-square&logo=nodedotjs&logoColor=white)
-![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white)
-![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
-![npm](https://img.shields.io/badge/npm-CB3837?style=flat-square&logo=npm&logoColor=white)
-![Google AI Studio](https://img.shields.io/badge/Google_AI_Studio-4285F4?style=flat-square&logo=google&logoColor=white)
+### 03. Databases
+<table>
+  <tr>
+    <td align="center" width="120"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/mysql-dark.svg" /><img src="frontend/public/assets/icons/skills/mysql.svg" width="48" height="48" alt="MySQL" /></picture><br /><sub><strong>MySQL</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/mongodb.svg" width="48" height="48" alt="MongoDB" /><br /><sub><strong>MongoDB</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/sqlite.svg" width="48" height="48" alt="SQLite" /><br /><sub><strong>SQLite</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/firebase.svg" width="48" height="48" alt="Firebase Firestore" /><br /><sub><strong>Firebase Firestore</strong></sub></td>
+  </tr>
+</table>
+
+### 04. Programming Languages
+<table>
+  <tr>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/python.svg" width="48" height="48" alt="Python" /><br /><sub><strong>Python</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/javascript.svg" width="48" height="48" alt="JavaScript" /><br /><sub><strong>JavaScript</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/java.svg" width="48" height="48" alt="Java Fundamentals" /><br /><sub><strong>Java Fundamentals</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/sql.svg" width="48" height="48" alt="SQL" /><br /><sub><strong>SQL</strong></sub></td>
+  </tr>
+</table>
+
+### 05. Artificial Intelligence
+<table>
+  <tr>
+    <td align="center" width="130"><img src="frontend/public/assets/icons/skills/generative-ai.svg" width="48" height="48" alt="Generative AI" /><br /><sub><strong>Generative AI</strong></sub></td>
+    <td align="center" width="130"><img src="frontend/public/assets/icons/skills/prompt-engineering.svg" width="48" height="48" alt="Prompt Engineering" /><br /><sub><strong>Prompt Engineering</strong></sub></td>
+    <td align="center" width="130"><img src="frontend/public/assets/icons/skills/gemini.svg" width="48" height="48" alt="Gemini API Integration" /><br /><sub><strong>Gemini API Integration</strong></sub></td>
+    <td align="center" width="130"><img src="frontend/public/assets/icons/skills/ai-dev.svg" width="48" height="48" alt="AI-Assisted Development" /><br /><sub><strong>AI-Assisted Development</strong></sub></td>
+  </tr>
+</table>
+
+### 06. Data Analytics
+<table>
+  <tr>
+    <td align="center" width="115"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/pandas-dark.svg" /><img src="frontend/public/assets/icons/skills/pandas.svg" width="48" height="48" alt="Pandas" /></picture><br /><sub><strong>Pandas</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/numpy.svg" width="48" height="48" alt="NumPy" /><br /><sub><strong>NumPy</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/matplotlib.svg" width="48" height="48" alt="Matplotlib" /><br /><sub><strong>Matplotlib</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/seaborn.svg" width="48" height="48" alt="Seaborn" /><br /><sub><strong>Seaborn</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/microsoft-excel.svg" width="48" height="48" alt="Microsoft Excel" /><br /><sub><strong>Microsoft Excel</strong></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/data-cleaning.svg" width="48" height="48" alt="Data Cleaning" /><br /><sub><strong>Data Cleaning</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/eda.svg" width="48" height="48" alt="Exploratory Data Analysis (EDA)" /><br /><sub><strong>Exploratory Data Analysis (EDA)</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/data-viz.svg" width="48" height="48" alt="Data Visualization" /><br /><sub><strong>Data Visualization</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/data-interpretation.svg" width="48" height="48" alt="Data Interpretation" /><br /><sub><strong>Data Interpretation</strong></sub></td>
+    <td align="center" width="115"></td>
+  </tr>
+</table>
+
+### 07. Cloud & Deployment
+<table>
+  <tr>
+    <td align="center" width="135"><img src="frontend/public/assets/icons/skills/firebase-auth.svg" width="48" height="48" alt="Firebase Authentication" /><br /><sub><strong>Firebase Authentication</strong></sub></td>
+    <td align="center" width="135"><img src="frontend/public/assets/icons/skills/firebase-storage.svg" width="48" height="48" alt="Firebase Storage" /><br /><sub><strong>Firebase Storage</strong></sub></td>
+    <td align="center" width="135"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/vercel-dark.svg" /><img src="frontend/public/assets/icons/skills/vercel.svg" width="48" height="48" alt="Vercel" /></picture><br /><sub><strong>Vercel</strong></sub></td>
+    <td align="center" width="135"><img src="frontend/public/assets/icons/skills/cloud-computing.svg" width="48" height="48" alt="Cloud Computing Fundamentals" /><br /><sub><strong>Cloud Computing Fundamentals</strong></sub></td>
+  </tr>
+</table>
+
+### 08. Developer Tools
+<table>
+  <tr>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/git.svg" width="48" height="48" alt="Git" /><br /><sub><strong>Git</strong></sub></td>
+    <td align="center" width="120"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/github-dark.svg" /><img src="frontend/public/assets/icons/skills/github.svg" width="48" height="48" alt="GitHub" /></picture><br /><sub><strong>GitHub</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/vscode.svg" width="48" height="48" alt="Visual Studio Code" /><br /><sub><strong>Visual Studio Code</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/google-colab.svg" width="48" height="48" alt="Google Colab" /><br /><sub><strong>Google Colab</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/google-ai-studio.svg" width="48" height="48" alt="Google AI Studio" /><br /><sub><strong>Google AI Studio</strong></sub></td>
+  </tr>
+</table>
+
+---
+
+## B. Portfolio Technology Stack
+
+Verified technologies **actually used to build and operate this portfolio repository** (`package.json`, `frontend/`, `backend/`, `api/`, and `vercel.json`). Technologies listed strictly here (such as TypeScript, Vite, `pdfjs-dist`, `dotenv`, and Serverless Functions) represent the **repository architecture**, not additional personal skill claims. Individual featured project stacks are listed inside [Featured Projects](#featured-projects).
+
+### Frontend & Build
+<table>
+  <tr>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/html5.svg" width="48" height="48" alt="HTML5" /><br /><sub><strong>HTML5</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/css3.svg" width="48" height="48" alt="CSS3" /><br /><sub><strong>CSS3</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/javascript.svg" width="48" height="48" alt="JavaScript ES6+" /><br /><sub><strong>JavaScript ES6+</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/typescript.svg" width="48" height="48" alt="TypeScript" /><br /><sub><strong>TypeScript</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/vite.svg" width="48" height="48" alt="Vite" /><br /><sub><strong>Vite</strong></sub></td>
+    <td align="center" width="110"><img src="frontend/public/assets/icons/skills/pdfjs.svg" width="48" height="48" alt="pdfjs-dist (PDF.js)" /><br /><sub><strong>pdfjs-dist</strong></sub></td>
+  </tr>
+</table>
+
+### Backend, Serverless & Testing
+<table>
+  <tr>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/nodejs.svg" width="48" height="48" alt="Node.js v22+" /><br /><sub><strong>Node.js v22+</strong></sub></td>
+    <td align="center" width="115"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/express-dark.svg" /><img src="frontend/public/assets/icons/skills/express.svg" width="48" height="48" alt="Express.js" /></picture><br /><sub><strong>Express.js</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/dotenv.svg" width="48" height="48" alt="dotenv" /><br /><sub><strong>dotenv</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/rest-apis.svg" width="48" height="48" alt="REST APIs" /><br /><sub><strong>REST APIs</strong></sub></td>
+    <td align="center" width="125"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/vercel-dark.svg" /><img src="frontend/public/assets/icons/skills/vercel.svg" width="48" height="48" alt="Vercel Serverless Functions" /></picture><br /><sub><strong>Serverless Functions</strong></sub></td>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/npm.svg" width="48" height="48" alt="npm" /><br /><sub><strong>npm</strong></sub></td>
+  </tr>
+</table>
+
+### Tooling & Deployment
+<table>
+  <tr>
+    <td align="center" width="115"><img src="frontend/public/assets/icons/skills/git.svg" width="48" height="48" alt="Git" /><br /><sub><strong>Git</strong></sub></td>
+    <td align="center" width="115"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/github-dark.svg" /><img src="frontend/public/assets/icons/skills/github.svg" width="48" height="48" alt="GitHub" /></picture><br /><sub><strong>GitHub</strong></sub></td>
+    <td align="center" width="115"><picture><source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/icons/skills/vercel-dark.svg" /><img src="frontend/public/assets/icons/skills/vercel.svg" width="48" height="48" alt="Vercel" /></picture><br /><sub><strong>Vercel</strong></sub></td>
+    <td align="center" width="120"><img src="frontend/public/assets/icons/skills/google-ai-studio.svg" width="48" height="48" alt="Google AI Studio" /><br /><sub><strong>Google AI Studio</strong></sub></td>
+  </tr>
+</table>
+
+<sub>Automated verification uses Node's built-in <code>node:test</code> runner with <code>tsx</code>.</sub>
 
 ---
 
 ## Table of Contents
 
-- [Technology Stack](#technology-stack)
+- [A. Personal Technical Skills](#a-personal-technical-skills)
+- [B. Portfolio Technology Stack](#b-portfolio-technology-stack)
 - [Portfolio Preview](#portfolio-preview)
 - [About This Portfolio](#about-this-portfolio)
 - [Key Features](#key-features)
@@ -96,8 +208,18 @@ All screenshots below are genuine captures taken directly from the running Portf
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="screenshots/desktop-skills.png" alt="Technical Skills Section" width="100%" /><br />
-      <sub><strong>Technical Skills</strong></sub>
+      <img src="screenshots/desktop-skills.png" alt="Technical Skills & Expertise — Dark Theme (8 Categories, 40 Unique Skills)" width="100%" /><br />
+      <sub><strong>Technical Skills &amp; Expertise (Dark Theme)</strong></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="screenshots/desktop-skills-light.png" alt="Technical Skills & Expertise — Light Theme" width="100%" /><br />
+      <sub><strong>Technical Skills &amp; Expertise (Light Theme)</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="screenshots/desktop-skills-filtered.png" alt="Technical Skills Filtered View — Data Analytics" width="100%" /><br />
+      <sub><strong>Skills Category Filter (Data Analytics — 9 Skills)</strong></sub>
     </td>
     <td width="50%" align="center">
       <img src="screenshots/desktop-experience.png" alt="Experience Timeline" width="100%" /><br />
@@ -166,7 +288,7 @@ Portfolio V2.0 is designed as both a recruiter-friendly personal showcase and a 
 | **Hero Typing Animation** | Animated role switcher cycling through core roles and student track |
 | **Responsive Layout** | Tested across desktop (`1366×820`) and mobile (`390×844`) viewports with collapsible navigation |
 | **About & Summary** | Profile photo, academic focus, professional summary, and resume download CTA |
-| **Technical Skills** | Filterable capability matrix across Frontend, Backend, Database, Programming, Tools, and Data Analytics |
+| **Technical Skills** | 8 balanced glassmorphism categories with 40 unique skills, local colorful SVG logos, 9 keyboard-accessible filters, dynamic counts, and dark/light contrast adaptation |
 | **Education** | Structured academic timeline highlighting BCA Honours at Sri Hari Degree College |
 | **Experience Timeline** | Expandable internship entries for Neo Meta Labs and EDU TANTR with certificate action |
 | **Featured Projects** | Four curated projects with category filters, ownership badges, and detailed project modals |
@@ -387,15 +509,16 @@ portfolio/
 ├── frontend/                     # Browser UI, styles, scripts, API client, and public assets
 │   ├── public/assets/
 │   │   ├── images/               # Profile photographs
+│   │   ├── icons/skills/         # Local colorful SVG category & technology icons
 │   │   ├── certificates/         # 7 public certificates + thumbnails/
 │   │   ├── projects/             # HealthLead AI thumbnail + read-only Railway viewer
 │   │   └── resume/               # Optional local resume folder (placeholder only)
 │   ├── src/
 │   │   ├── components/           # Certificate registry & binary signature validator
 │   │   ├── config/               # Public VITE_* environment configuration
-│   │   ├── data/                 # Projects registry & learning journey dataset
+│   │   ├── data/                 # Projects, learning journey & centralized skills registries
 │   │   ├── scripts/              # Main interactive controller (theme, typing, modals, contact)
-│   │   ├── sections/             # Projects sync & Learning Journey section controllers
+│   │   ├── sections/             # Skills, Projects sync & Learning Journey section controllers
 │   │   ├── services/             # Centralized REST API client (apiClient.ts)
 │   │   └── styles/               # Global responsive stylesheet (dark/light themes)
 │   ├── index.html
@@ -420,7 +543,7 @@ portfolio/
 ├── shared/                       # Shared TypeScript types & approved target constants
 ├── tests/
 │   ├── backend/                  # Middleware, security utils, and validator tests
-│   ├── frontend/                 # API client & certificate registry tests
+│   ├── frontend/                 # API client, certificates & technical skills tests
 │   └── integration/              # Full-stack Express API integration tests
 ├── docs/
 │   ├── images/
@@ -433,7 +556,7 @@ portfolio/
 │   ├── MIGRATION_REPORT.md
 │   ├── PROJECT_REPORT.md
 │   └── TESTING_REPORT.md
-├── screenshots/                  # 13 genuine desktop & mobile screenshots used in README
+├── screenshots/                  # Genuine desktop & mobile screenshots used in README
 ├── .env.example                  # Root optional environment template
 ├── .gitignore
 ├── package.json                  # Root scripts for dev, build, lint, typecheck, test, check
@@ -631,9 +754,10 @@ Latest verification executed directly via `npm run check`:
 | Backend Validators Suite | **PASS** | `4 / 4` passed |
 | Frontend API Client Suite | **PASS** | `3 / 3` passed |
 | Certificate Registry &amp; Assets Suite | **PASS** | `3 / 3` passed |
+| Technical Skills Registry &amp; Icons Suite | **PASS** | `3 / 3` passed |
 | Full-Stack API Integration Suite | **PASS** | `9 / 9` passed |
-| **Total Automated Tests (`npm test`)** | **PASS** | **`23 / 23` passed (`0` failed, ~3.25s)** |
-| Frontend Production Build (`vite build`) | **PASS** | Built cleanly to `dist/` (~549ms) |
+| **Total Automated Tests (`npm test`)** | **PASS** | **`26 / 26` passed (`0` failed, ~4.77s)** |
+| Frontend Production Build (`vite build`) | **PASS** | Built cleanly to `dist/` (~542ms) |
 | Backend Production Build (`tsc -p backend/tsconfig.json`) | **PASS** | Compiled cleanly to `backend/dist/` |
 | Automated Cross-Browser Matrix (Firefox / WebKit) | `NOT TESTED` | Verified in headless Chromium only |
 | Live Formspree Delivery | `NOT TESTED` | `FORMSPREE_ENDPOINT` intentionally unset in local repo |
@@ -693,12 +817,13 @@ BCA Honours Student, Sri Hari Degree College (Autonomous), Kadapa, Andhra Prades
 
 - **Live Portfolio:** [https://hari-portfolio-umber.vercel.app/](https://hari-portfolio-umber.vercel.app/)
 - **LinkedIn:** [https://www.linkedin.com/in/guruvu-galla-hari/](https://www.linkedin.com/in/guruvu-galla-hari/)
-- **Primary GitHub:** [https://github.com/harig9](https://github.com/harig9)
-- **Secondary GitHub:** [https://github.com/guruvugallahari9](https://github.com/guruvugallahari9)
+- **Primary GitHub:** [https://github.com/guruvugallahari9](https://github.com/guruvugallahari9)
+- **Secondary GitHub:** [https://github.com/harig9](https://github.com/harig9)
+- **Portfolio Repository:** [https://github.com/harig9/hari-portfolio](https://github.com/harig9/hari-portfolio)
 - **Email:** [g.hari9705@gmail.com](mailto:g.hari9705@gmail.com)
 
 [![LinkedIn](https://img.shields.io/badge/Connect_on_LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/guruvu-galla-hari/)
-[![GitHub](https://img.shields.io/badge/Follow_%40harig9-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/harig9)
+[![GitHub](https://img.shields.io/badge/Follow_%40guruvugallahari9-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/guruvugallahari9)
 [![Email](https://img.shields.io/badge/Email_Hari-EA4335?style=flat-square&logo=gmail&logoColor=white)](mailto:g.hari9705@gmail.com)
 
 ---

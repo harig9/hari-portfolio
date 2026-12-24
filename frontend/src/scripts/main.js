@@ -1,6 +1,7 @@
 // Guruvu Galla Hari — Portfolio Interactive Controller (Vanilla ES6+ JavaScript)
 import { initLearningJourney } from '../sections/learningJourney.ts';
 import { initProjectsSync } from '../sections/projectsSync.ts';
+import { initSkillsSection } from '../sections/skills.ts';
 import { apiClient } from '../services/apiClient.ts';
 import {
   CERTIFICATES,
@@ -447,35 +448,8 @@ function initScrollReveal() {
 }
 
 /* --------------------------------------------------------------------------
-   5. Technical Skills Category Filter
+   5. Technical Skills (delegated to centralized src/sections/skills.ts)
    -------------------------------------------------------------------------- */
-function initSkillFilter() {
-  const filterBtns = document.querySelectorAll('[data-skill-filter]');
-  const skillCards = document.querySelectorAll('[data-skill-card]');
-  const skillsGrid = document.querySelector('.skills-grid');
-
-  filterBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const selected = btn.getAttribute('data-skill-filter');
-
-      filterBtns.forEach((other) => {
-        const active = other === btn;
-        other.classList.toggle('active', active);
-        other.setAttribute('aria-pressed', String(active));
-      });
-
-      skillCards.forEach((card) => {
-        const category = card.getAttribute('data-skill-card');
-        const show = selected === 'all' || category === selected;
-        card.classList.toggle('hidden', !show);
-      });
-
-      if (skillsGrid) {
-        observeRevealTargets(skillsGrid);
-      }
-    });
-  });
-}
 
 /* --------------------------------------------------------------------------
    6. Assets Check (Profile Photo, Certificate PDFs, Resume URL)
@@ -2900,7 +2874,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initTypingAnimation();
   initScrollReveal();
-  initSkillFilter();
+  initSkillsSection({ onCardsUpdated: (scope) => observeRevealTargets(scope) });
   initModals();
   initProjectsSync((scope) => observeRevealTargets(scope));
   initLearningJourney((scope) => observeRevealTargets(scope));

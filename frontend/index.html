@@ -382,116 +382,26 @@
           <div class="section-header section-header-split">
             <div>
               <span class="section-kicker">Technical Capabilities</span>
-              <h2 class="section-title">Technical Skills</h2>
+              <h2 class="section-title">Technical Skills &amp; Expertise</h2>
             </div>
             <p class="section-subtitle">
-              Honest foundational knowledge across web development, databases, programming languages, tools, and data analytics.
+              Technologies, tools and techniques I use to build web applications, integrate AI capabilities and analyze data.
             </p>
           </div>
 
-          <div class="filter-bar" role="group" aria-label="Filter technical skills by category">
-            <button type="button" class="filter-btn active" data-skill-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="filter-btn" data-skill-filter="frontend" aria-pressed="false">Frontend</button>
-            <button type="button" class="filter-btn" data-skill-filter="backend" aria-pressed="false">Backend</button>
-            <button type="button" class="filter-btn" data-skill-filter="database" aria-pressed="false">Database</button>
-            <button type="button" class="filter-btn" data-skill-filter="programming" aria-pressed="false">Programming</button>
-            <button type="button" class="filter-btn" data-skill-filter="tools" aria-pressed="false">Tools</button>
-            <button type="button" class="filter-btn" data-skill-filter="analytics" aria-pressed="false">Data Analytics</button>
+          <div class="skills-toolbar">
+            <div
+              class="filter-bar skills-filter-bar"
+              role="group"
+              aria-label="Filter technical skills by category"
+              data-skills-filters
+            ></div>
+            <p class="skills-summary mono-tabular" data-skills-summary aria-live="polite">
+              Showing 8 categories &middot; 40 unique skills
+            </p>
           </div>
 
-          <div class="skills-grid">
-            <article class="glass-card skill-card" data-skill-card="frontend">
-              <div class="skill-card-head">
-                <div class="skill-icon" aria-hidden="true">FE</div>
-                <div>
-                  <h3 class="skill-card-title">Frontend</h3>
-                  <p class="skill-card-desc">Responsive browser interfaces</p>
-                </div>
-              </div>
-              <ul class="skill-list">
-                <li class="skill-row"><span>HTML5</span><span class="skill-index mono-tabular">01</span></li>
-                <li class="skill-row"><span>CSS3</span><span class="skill-index mono-tabular">02</span></li>
-                <li class="skill-row"><span>JavaScript</span><span class="skill-index mono-tabular">03</span></li>
-                <li class="skill-row"><span>React.js</span><span class="skill-index mono-tabular">04</span></li>
-              </ul>
-            </article>
-
-            <article class="glass-card skill-card" data-skill-card="backend">
-              <div class="skill-card-head">
-                <div class="skill-icon" aria-hidden="true">BE</div>
-                <div>
-                  <h3 class="skill-card-title">Backend</h3>
-                  <p class="skill-card-desc">Server logic &amp; APIs</p>
-                </div>
-              </div>
-              <ul class="skill-list">
-                <li class="skill-row"><span>Node.js</span><span class="skill-index mono-tabular">01</span></li>
-                <li class="skill-row"><span>Express.js</span><span class="skill-index mono-tabular">02</span></li>
-                <li class="skill-row"><span>REST API Fundamentals</span><span class="skill-index mono-tabular">03</span></li>
-              </ul>
-            </article>
-
-            <article class="glass-card skill-card" data-skill-card="database">
-              <div class="skill-card-head">
-                <div class="skill-icon" aria-hidden="true">DB</div>
-                <div>
-                  <h3 class="skill-card-title">Database</h3>
-                  <p class="skill-card-desc">Relational &amp; document stores</p>
-                </div>
-              </div>
-              <ul class="skill-list">
-                <li class="skill-row"><span>MySQL</span><span class="skill-index mono-tabular">01</span></li>
-                <li class="skill-row"><span>MongoDB</span><span class="skill-index mono-tabular">02</span></li>
-                <li class="skill-row"><span>SQL</span><span class="skill-index mono-tabular">03</span></li>
-              </ul>
-            </article>
-
-            <article class="glass-card skill-card" data-skill-card="programming">
-              <div class="skill-card-head">
-                <div class="skill-icon" aria-hidden="true">PR</div>
-                <div>
-                  <h3 class="skill-card-title">Programming</h3>
-                  <p class="skill-card-desc">Core languages &amp; OOP</p>
-                </div>
-              </div>
-              <ul class="skill-list">
-                <li class="skill-row"><span>Python Fundamentals</span><span class="skill-index mono-tabular">01</span></li>
-                <li class="skill-row"><span>C</span><span class="skill-index mono-tabular">02</span></li>
-                <li class="skill-row"><span>C++</span><span class="skill-index mono-tabular">03</span></li>
-                <li class="skill-row"><span>Java OOP Concepts</span><span class="skill-index mono-tabular">04</span></li>
-              </ul>
-            </article>
-
-            <article class="glass-card skill-card" data-skill-card="tools">
-              <div class="skill-card-head">
-                <div class="skill-icon" aria-hidden="true">TL</div>
-                <div>
-                  <h3 class="skill-card-title">Tools</h3>
-                  <p class="skill-card-desc">Version control &amp; editor</p>
-                </div>
-              </div>
-              <ul class="skill-list">
-                <li class="skill-row"><span>Git</span><span class="skill-index mono-tabular">01</span></li>
-                <li class="skill-row"><span>GitHub</span><span class="skill-index mono-tabular">02</span></li>
-                <li class="skill-row"><span>Visual Studio Code</span><span class="skill-index mono-tabular">03</span></li>
-              </ul>
-            </article>
-
-            <article class="glass-card skill-card" data-skill-card="analytics">
-              <div class="skill-card-head">
-                <div class="skill-icon" aria-hidden="true">DA</div>
-                <div>
-                  <h3 class="skill-card-title">Data Analytics</h3>
-                  <p class="skill-card-desc">Analysis &amp; interpretation</p>
-                </div>
-              </div>
-              <ul class="skill-list">
-                <li class="skill-row"><span>Data Analysis Fundamentals</span><span class="skill-index mono-tabular">01</span></li>
-                <li class="skill-row"><span>Data Interpretation</span><span class="skill-index mono-tabular">02</span></li>
-                <li class="skill-row"><span>Sales Data Analysis Fundamentals</span><span class="skill-index mono-tabular">03</span></li>
-              </ul>
-            </article>
-          </div>
+          <div id="skills-grid" class="skills-grid" data-skills-grid></div>
         </div>
       </section>
 

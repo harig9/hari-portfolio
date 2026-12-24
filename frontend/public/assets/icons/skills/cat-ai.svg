@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="catAi" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <path d="M11 2.5c.6 4.2 2.9 6.5 7.5 7.5-4.6 1-6.9 3.3-7.5 7.5-.6-4.2-2.9-6.5-7.5-7.5 4.6-1 6.9-3.3 7.5-7.5Z" fill="url(#catAi)"/>
+  <path d="M18.8 14.8c.25 1.6 1.1 2.5 2.7 2.7-1.6.25-2.45 1.1-2.7 2.7-.25-1.6-1.1-2.45-2.7-2.7 1.6-.2 2.45-1.1 2.7-2.7Z" fill="#22d3ee"/>
+</svg>
