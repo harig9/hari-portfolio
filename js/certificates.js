@@ -1,7 +1,6 @@
 /**
  * Centralized certificate registry and verified binary download utility.
- * Single source of truth for all published portfolio certificates (7 public)
- * and private drafts pending completion confirmation (1 draft, excluded from public UI & assets).
+ * Single source of truth for all published portfolio certificates (7 public).
  * Original file contents, signatures, logos, QR codes, and text are preserved untouched.
  */
 
@@ -175,44 +174,6 @@ export const CERTIFICATES = [
 
 export const PUBLIC_CERTIFICATE_COUNT = CERTIFICATES.length;
 export const CERTIFICATES_MAP = Object.fromEntries(CERTIFICATES.map((cert) => [cert.id, cert]));
-
-/**
- * Private draft entries held pending actual completion confirmation.
- * Intentionally excluded from CERTIFICATES, CERTIFICATES_MAP, UI rendering,
- * and public deployment assets (/public and /dist).
- */
-export const PRIVATE_DRAFT_CERTIFICATES = [
-  {
-    id: 'cognevance-prompt-genai-completion-draft',
-    title: 'Prompt Engineering & Generative AI',
-    organization: 'Cognevance Technologies',
-    type: 'Certificate of Completion',
-    codeValue: 'CGN-VERIFIED-C7OCS9-40',
-    startDate: '07 December 2026',
-    endDate: '07 March 2027',
-    dateValue: '07 December 2026 – 07 March 2027',
-    sortDate: '2027-03-07',
-    categories: ['Artificial Intelligence', 'Generative AI'],
-    status: 'private-draft',
-    published: false,
-    pendingCompletionConfirmation: true,
-    recipientNote: 'Guruvugalla Hari',
-    signatory: 'Rohit Verma (Founder & CEO, Cognevance Technologies)',
-    originalFileName: 'Full stack in CT 2k26-2k27(1).pdf',
-    publicAssetPath: null,
-    filePath: null,
-    fileKind: 'pdf',
-    mimeType: 'application/pdf',
-    expectedPages: 1,
-    enabledFeaturesOnPublish: [
-      'Original PDF preview',
-      'Fullscreen viewer',
-      'Zoom functionality',
-      'Download Certificate',
-      'Copy Certificate ID',
-    ],
-  },
-];
 
 const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

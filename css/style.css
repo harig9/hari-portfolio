@@ -3393,7 +3393,16 @@ html:not(.dark) .cert-type-badge {
 .github-card {
   padding: 1.75rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .github-card {
+    padding: 1.15rem;
+    gap: 1.2rem;
+  }
 }
 
 .github-skeleton {
@@ -3504,6 +3513,13 @@ html:not(.dark) .cert-type-badge {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .github-stat-box {
+    padding: 0.75rem;
+  }
 }
 
 .github-stat-label {
@@ -3637,7 +3653,7 @@ html:not(.dark) .repo-badge {
 
 .github-profiles-stack {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.75rem;
 }
 
@@ -3666,7 +3682,7 @@ html:not(.dark) .repo-badge {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .github-refresh-btn .github-refresh-icon {
