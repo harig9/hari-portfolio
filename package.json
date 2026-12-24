@@ -4,12 +4,19 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "vite build",
-    "start": "tsx server.ts",
-    "preview": "vite preview",
-    "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "dev": "tsx backend/src/server.ts --with-frontend",
+    "dev:frontend": "vite --config frontend/vite.config.ts --port 5173",
+    "dev:backend": "tsx backend/src/server.ts",
+    "build": "npm run build:frontend && npm run build:backend",
+    "build:frontend": "vite build --config frontend/vite.config.ts",
+    "build:backend": "tsc -p backend/tsconfig.json",
+    "start": "node backend/dist/backend/src/server.js",
+    "preview": "vite preview --config frontend/vite.config.ts --port 4173",
+    "clean": "rm -rf dist backend/dist",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p backend/tsconfig.json --noEmit",
+    "test": "tsx --test tests/backend/*.test.ts tests/frontend/*.test.ts tests/integration/*.test.ts",
+    "check": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "dotenv": "^17.2.3",

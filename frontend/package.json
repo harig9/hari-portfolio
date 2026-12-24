@@ -1,0 +1,16 @@
+{
+  "name": "hari-portfolio-frontend",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Vite-powered frontend for Guruvu Galla Hari's portfolio",
+  "scripts": {
+    "dev": "vite --config vite.config.ts --port 5173",
+    "build": "vite build --config vite.config.ts",
+    "preview": "vite preview --config vite.config.ts --port 4173"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "vite": "^8.3.0"
+  }
+}
